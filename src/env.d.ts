@@ -6,3 +6,7 @@ declare module '*.vue' {
   const component: DefineComponent<{}, {}, any>
   export default component
 }
+
+declare const __CF_DOMAIN__: string
+declare const __INVITE_CODE__: string
+declare const __CF_INVITE__: string

@@ -1,95 +1,118 @@
-import axios from 'axios'
+import axios, { AxiosRequestConfig } from 'axios'
 import router from '../router/index'
+import { clientId, proxyUrl, userApi } from '../config'
+import { clearSession, deviceId, getSession, isRemembered, saveSession, Session } from './session'
 
-const instance = axios.create({})
+const instance = axios.create({ timeout: 30000 })
 
-instance.interceptors.request.use(request => {
-  const pikpakLogin = JSON.parse(window.localStorage.getItem('pikpakLogin') || '{}')
-  request.headers = request.headers || {}
-  if (pikpakLogin.access_token) {
-    request.headers['Authorization'] = `${pikpakLogin.token_type || 'Bearer'} ${pikpakLogin.access_token}`
+function clientHeaders() {
+  return { 'X-Client-Id': clientId, 'X-Device-Id': deviceId() }
+}
+
+// The response interceptor already notifies the user for failed API requests.
+// Preserve exceptions from the view's own success handler.
+export function handleApiFailure(error: unknown) {
+  if (!axios.isAxiosError(error)) throw error
+}
+
+export function errorMessage(error: unknown): string {
+  if (!axios.isAxiosError(error)) return error instanceof Error ? error.message : '请求失败，请重试'
+  if (!error.response) return '连接失败，请检查网络和代理设置'
+  const data = error.response.data as { error_description?: string, error?: string }
+  return data?.error_description || data?.error || '请求失败，请重试'
+}
+
+// Sign-in and refresh must never send an expired bearer token or trigger another refresh.
+export async function authPost<T = Session>(path: string, params: Record<string, unknown>) {
+  const headers: Record<string, string> = clientHeaders()
+  if (typeof params.captcha_token === 'string' && params.captcha_token) headers['X-Captcha-Token'] = params.captcha_token
+  const { data } = await axios.post<T>(proxyUrl(userApi + path), {
+    client_id: clientId,
+    ...params
+  }, { headers, timeout: 30000 })
+  return data
+}
+
+interface ApiRequest extends AxiosRequestConfig {
+  retried?: boolean
+  account?: string
+}
+
+instance.interceptors.request.use((request: ApiRequest) => {
+  const session = getSession()
+  request.headers = { ...request.headers, ...clientHeaders() }
+  if (session) {
+    request.account = session.sub
+    request.headers.Authorization = (session.token_type || 'Bearer') + ' ' + session.access_token
   }
-  if(request.url?.indexOf('https://', 4) === -1) {
-    const proxyArray = JSON.parse(window.localStorage.getItem('proxy') || '[]')
-    if (proxyArray.length > 0) {
-      const index = Math.floor((Math.random() * proxyArray.length))
-      request.url = proxyArray[index] + '/' + request.url
-    }
-  }
+  if (request.url && !request.retried) request.url = proxyUrl(request.url)
   return request
 })
-let isLoginLoading = false
-instance.interceptors.response.use(response => {
-  return response
-}, (error) => {
-  const { response, config } = error
-  if(response.status) {
-    switch (response.status) {
-      case 401:
-        // router.push('/login')
-        const loginData = window.localStorage.getItem('pikpakLoginData')
-        const loginDataJson = loginData ? JSON.parse(loginData) : {}
-        if(loginDataJson.username && loginDataJson.password && !isLoginLoading) {
-          console.log('wait', config.url)
-          isLoginLoading = true
-          return instance.post('https://user.mypikpak.com/v1/auth/token', {
-            "captcha_token": "",
-            "client_id": "YNxT9w7GMdWvEOKa",
-            "client_secret": "dbw2OtmVEeuUvIptb1Coyg",
-            "grant_type": "password",
-            ...loginDataJson
-          })
-            .then((res:any) => {
-              if(res.data && res.data.access_token) {
-                window.localStorage.setItem('pikpakLogin', JSON.stringify(res.data))
-              }
-              isLoginLoading = false
-              return instance(config)
-            })
-            .catch(() => {
-              router.push('/login')
-              return false
-            })
-        } else if(loginDataJson.username && loginDataJson.password && isLoginLoading) {
-          return new Promise((resolve, reject) => {
-            const s = setInterval(() => {
-              if(!isLoginLoading) {
-                clearInterval(s)
-                resolve(instance(config))
-              }
-            }, 100)
-          })
-        } else {
-          router.push('/login')
-          return Promise.reject(error)
+
+let refreshing: Promise<void> | undefined
+
+async function refresh(session: Session) {
+  const data = await authPost('auth/token', {
+    grant_type: 'refresh_token',
+    refresh_token: session.refresh_token!
+  })
+  if (getSession()?.access_token !== session.access_token) return
+  saveSession({
+    ...session, access_token: data?.access_token,
+    refresh_token: data?.refresh_token || session.refresh_token,
+    token_type: data?.token_type || session.token_type
+  }, isRemembered())
+}
+
+function expireSession() {
+  clearSession()
+  const route = router.currentRoute.value
+  if (route.name !== 'login') {
+    window.$message?.error('登录已过期，请重新登录')
+    router.replace({ name: 'login', query: { redirect: route.fullPath } })
+  }
+}
+
+instance.interceptors.response.use(response => response, async error => {
+  const config: ApiRequest = error.config
+  const session = getSession()
+  if (error.response?.status !== 401 || !session || !config?.headers?.Authorization) {
+    if (error.response?.status !== 401) window.$message?.error(errorMessage(error))
+    throw error
+  }
+
+  if (session.sub !== config.account) throw error
+  const current = config.headers.Authorization === (session.token_type || 'Bearer') + ' ' + session.access_token
+  if (config.retried || !session.refresh_token) {
+    if (current) expireSession()
+    throw error
+  }
+  // Other requests may have completed the same refresh before this 401 arrived.
+  if (current) {
+    if (!refreshing) {
+      refreshing = refresh(session).catch(err => {
+        if (getSession()?.access_token === session.access_token) {
+          if (axios.isAxiosError(err) && (!err.response || err.response.status >= 500)) {
+            window.$message?.error(errorMessage(err))
+          } else {
+            expireSession()
+          }
         }
-        
-        break;
-      // case 400:  case 403:
-      //   window.$message.error(response.data.error_description || '出错了')
-      default:
-        window.$message.error(response?.data?.error_description || '出错了')
-        break;
+        throw error
+      }).finally(() => { refreshing = undefined })
     }
+    await refreshing
   }
-  console.log(config.url, 111)
-  return Promise.reject(error)
+  const updated = getSession()
+  if (!updated || updated.sub !== config.account) throw error
+  config.retried = true
+  return instance(config)
 })
 
-const instance2 = axios.create({})
-instance2.interceptors.request.use(request => {
-  request.headers = {
-    Authorization: 'Bearer secret_FErDcv3kgsFNLiWUDOWYdJhNqOIKj55eteBg3vIoiLt',
-    'Notion-Version': '2021-08-16',
-    'Content-Type': 'application/json'
-  }
-  const proxyArray = JSON.parse(window.localStorage.getItem('proxy') || '[]')
-  if (proxyArray.length > 0) {
-    const index = Math.floor((Math.random() * proxyArray.length))
-    request.url = proxyArray[index] + '/' + request.url
-  }
+export const notionHttp = axios.create({ timeout: 30000 })
+notionHttp.interceptors.request.use(request => {
+  if (request.url) request.url = proxyUrl(request.url)
   return request
 })
 
-export const notionHttp = instance2
 export default instance

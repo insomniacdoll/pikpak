@@ -4,7 +4,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
-    "serve": "vite preview"
+    "serve": "vite preview",
+    "test": "node --test tests/worker.test.cjs && playwright test"
   },
   "dependencies": {
     "axios": "^0.23.0",
@@ -18,6 +19,7 @@
     "vue-router": "^4.0.12"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.1",
     "@types/ali-oss": "^6.16.1",
     "@types/crypto-js": "^4.0.2",
     "@types/dplayer": "^1.25.2",
@@ -35,7 +37,6 @@
     "typescript": "^4.4.3",
     "video.js": "^7.15.4",
     "vite": "^2.6.4",
-    "vue-cnzz-analytics": "^2.2.0",
     "vue-tsc": "^0.3.0"
   }
 }

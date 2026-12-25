@@ -30,7 +30,7 @@ import { ref } from '@vue/reactivity'
 import { h, onMounted } from '@vue/runtime-core'
 import { DataTableColumns, NDataTable, NText, NTime, NAlert, NSpace, NScrollbar, NSpin, NIcon } from 'naive-ui'
 import { ZoomQuestion } from '@vicons/tabler'
-import http, { notionHttp } from '../utils/axios'
+import http, { notionHttp, errorMessage } from '../utils/axios'
 
 const columns = ref<DataTableColumns>([])
 
@@ -106,6 +106,10 @@ const getList = () => {
         }, {default: () => '保存'})
       })
     }
+  })
+  .catch(error => {
+    loading.value = false
+    window.$message.error(errorMessage(error))
   })
 }
 const uploadFolder = ref()

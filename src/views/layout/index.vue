@@ -17,11 +17,11 @@
       </a>
       <n-menu :options="menuOptions" :value="String(route.name)" @update:value="goRoute"></n-menu>
       <div class="content-bottom" v-if="!collapsed">
-        {{byteConvert(aboutInfo?.quota.usage)}} / {{byteConvert(aboutInfo?.quota.limit)}} <n-text type="primary" @click="showCode = true">会员码</n-text>
+        {{byteConvert(aboutInfo?.quota?.usage)}} / {{byteConvert(aboutInfo?.quota?.limit)}} <n-text type="primary" @click="showCode = true">会员码</n-text>
         <n-progress 
           v-if="aboutInfo?.quota"
           type="line"
-          :percentage="Number((aboutInfo?.quota.usage / aboutInfo?.quota.limit * 100).toFixed(2))"
+          :percentage="Number((aboutInfo?.quota?.usage / aboutInfo?.quota?.limit * 100).toFixed(2))"
           :indicator-placement="'inside'"
           :height="14"
           :color="vipInfo?.status === 'ok' ? '#d1ae6a' : undefined"
@@ -91,7 +91,8 @@ import { ref } from '@vue/reactivity';
 import { h, onMounted, watch } from '@vue/runtime-core';
 import { NLayout, NLayoutSider, NLayoutContent, NMenu, MenuOption, NIcon, NProgress, NText, NModal, NCard, NInput, NButton, NScrollbar, NTime, NTooltip, useDialog } from 'naive-ui'
 import { File, Trash, CircleX, Logout, Settings, Copy, Share, Video, Camera } from '@vicons/tabler'
-import http from '../../utils/axios'
+import http, { handleApiFailure } from '../../utils/axios'
+import { clearSession, getSession } from '../../utils/session'
 import { byteConvert } from '../../utils'
 import { useRoute, useRouter } from 'vue-router'
   const collapsed = ref(false)
@@ -144,9 +145,7 @@ import { useRoute, useRouter } from 'vue-router'
         window.localStorage.setItem('pikpakUser', JSON.stringify(res.data))
         userInfo.value = res.data
       })
-      .catch(error => {
-        console.log(error)
-      })
+      .catch(handleApiFailure)
   }
   const aboutInfo = ref()
   const getAbout = () => {
@@ -154,9 +153,7 @@ import { useRoute, useRouter } from 'vue-router'
       .then(res => {
         aboutInfo.value = res.data
       })
-      .catch(error => {
-        console.log(error)
-      })
+      .catch(handleApiFailure)
   }
   const vipInfo = ref()
   const getVip = () => {
@@ -164,15 +161,18 @@ import { useRoute, useRouter } from 'vue-router'
       .then((res:any) => {
         vipInfo.value = res.data?.data
       })
+      .catch(handleApiFailure)
   }
   const goRoute = (key:string, item:MenuOption) => {
     console.log(item)
     router.push('/' + item.key)
   }
   onMounted(() => {
-    getUserInfo()
-    getAbout()
-    getVip()
+    if (getSession()) {
+      getUserInfo()
+      getAbout()
+      getVip()
+    }
   })
   const code = ref()
   const showCode = ref(false)
@@ -185,9 +185,7 @@ import { useRoute, useRouter } from 'vue-router'
         window.$message.success('兑换成功')
         getAbout()
       })
-      .catch(error => {
-        console.log(error)
-      })
+      .catch(handleApiFailure)
       .finally(() => {
         showCode.value = false
       })
@@ -214,14 +212,10 @@ import { useRoute, useRouter } from 'vue-router'
         negativeText: '不确定',
         onPositiveClick: () => {
           http.post('https://user.mypikpak.com/v1/auth/revoke', {})
-            .then(res => {
-              window.localStorage.removeItem('pikpakLogin')
-              window.localStorage.removeItem('pikpakLoginData')
-              window.$message.success('退出成功')
-              router.push('/login')
-            })
-            .catch(error => {
-              console.log(error)
+            .catch(() => window.$message.warning('无法撤销远程会话，已退出本机登录'))
+            .finally(() => {
+              clearSession()
+              router.replace('/login')
             })
         }
       })

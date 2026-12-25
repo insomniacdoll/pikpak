@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <title>PikPak 验证</title>
+  <body>正在返回登录页面…<script>
+    const params = new URLSearchParams(location.search)
+    history.replaceState(null, '', location.pathname)
+    const state = params.get('state')
+    if (state) {
+      const channel = new BroadcastChannel('pikpak-captcha-' + state)
+      channel.postMessage(params.get('captcha_token'))
+      channel.close()
+      if (window === window.top) window.close()
+    }
+  </script></body>
+</html>

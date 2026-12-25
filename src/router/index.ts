@@ -1,4 +1,5 @@
 import { createRouter, createWebHashHistory, RouteRecordRaw } from 'vue-router'
+import { getSession } from '../utils/session'
 import Layout from '../views/layout/index.vue'
 const routes: RouteRecordRaw[] = [
   {
@@ -6,14 +7,6 @@ const routes: RouteRecordRaw[] = [
     name: 'home',
     component: Layout,
     redirect: '/list',
-    beforeEnter: (to, from, next) => {
-      const pikpakLogin = JSON.parse(window.localStorage.getItem('pikpakLogin') || '{}')
-      if((!pikpakLogin || !pikpakLogin.access_token) && to.name !== 'setting') {
-       next('/login')
-      } else {
-        next()
-      }
-    },
     children: [
       {
         path: 'list/:id?',
@@ -87,6 +80,12 @@ const routes: RouteRecordRaw[] = [
 const router = createRouter({
   history: createWebHashHistory(),
   routes
+})
+
+router.beforeEach(to => {
+  if (to.matched.some(record => record.name === 'home') && to.name !== 'setting' && !getSession()) {
+    return { name: 'login', query: { redirect: to.fullPath } }
+  }
 })
 
 export default router

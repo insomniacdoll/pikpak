@@ -9,22 +9,22 @@
         <div class="logo-box__text">PikPak</div>
       </div>
       <div class="login-box">
-        <n-form label-align="left" label-placement="left" label-width="0" class="login-form">
+        <n-form @submit.prevent label-align="left" label-placement="left" label-width="0" class="login-form">
           <n-form-item label="">
-            <n-input v-model:value="loginData.username" placeholder="请输入邮箱"></n-input>
+            <n-input v-model:value="loginData.username" placeholder="请输入邮箱" :input-props="{ autocomplete: 'username' }"></n-input>
           </n-form-item>
           <n-form-item label="">
-            <n-input v-model:value="loginData.password" placeholder="请输入密码" @keyup.enter="loginPost" type="password" show-password-on="mousedown"></n-input>
+            <n-input v-model:value="loginData.password" placeholder="请输入密码" :input-props="{ autocomplete: 'current-password' }" @keyup.enter="loginPost" type="password" show-password-on="mousedown"></n-input>
           </n-form-item>
           <n-form-item label="">
-            <n-checkbox v-model:checked="remember" @update:checked="showMessage">记住登陆</n-checkbox>
+            <n-checkbox v-model:checked="remember">记住登录</n-checkbox>
           </n-form-item>
           <n-form-item>
-            <n-button type="primary" class="block" :loading="loading" @click="loginPost">登陆</n-button>
+            <n-button type="primary" class="block" :loading="loading" @click="loginPost">登录</n-button>
           </n-form-item>
           <n-form-item label="">
             <a target="_blank" href="https://i.mypikpak.com/v1/file/center/account/v1/password/?type=forget_password&locale=zh-cn" class="forget-password">忘记密码</a>
-            <!--<router-link to="/register" class="register">注册</router-link>-->
+            <router-link to="/setting">代理设置</router-link>
             <a href="javascript:;" @click="getApk">去下载注册得5天VIP</a>
           </n-form-item>
         </n-form>
@@ -38,7 +38,7 @@
                   </n-icon>
                 </router-link>
               </template>
-              手机登陆
+              手机登录
             </n-tooltip>
             <n-tooltip >
               <template #trigger>
@@ -52,70 +52,51 @@
         </div>
       </div>
     </div>
+    <CaptchaDialog ref="captcha" />
   </div>
 </template>
 
-<script setup lang='ts'>
-import { ref } from '@vue/reactivity';
-import { NForm, NFormItem, NInput, NButton, useMessage, NCheckbox, useDialog, NTooltip, NIcon, NSpace } from 'naive-ui'
-import http from '../utils/axios'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { NForm, NFormItem, NInput, NButton, useMessage, NCheckbox, NTooltip, NIcon, NSpace } from 'naive-ui'
 import { useRoute, useRouter } from 'vue-router'
 import { BrandGoogle, Phone } from '@vicons/tabler'
-const loginData = ref({
-  username: '',
-  password: ''
-})
-const route  = useRoute()
-const loading = ref(false)
+import CaptchaDialog from '../components/CaptchaDialog.vue'
+import http, { authPost, errorMessage } from '../utils/axios'
+import { saveSession } from '../utils/session'
+import { inviteCode } from '../config'
+
+const loginData = ref({ username: '', password: '' })
+const route = useRoute()
 const router = useRouter()
-const message = useMessage()
-const loginPost = () => {
-  if(!loginData.value.password || !loginData.value.username) {
-    return false
-  }
-  loading.value = true
-  http.post('https://user.mypikpak.com/v1/auth/token', {
-    "captcha_token": "",
-    "client_id": "YNxT9w7GMdWvEOKa",
-    "client_secret": "dbw2OtmVEeuUvIptb1Coyg",
-    "grant_type": "password",
-    ...loginData.value
-  })
-    .then((res:any) => {
-      if(res.data && res.data.access_token) {
-        window.localStorage.setItem('pikpakLogin', JSON.stringify(res.data))
-        if(remember.value) {
-          window.localStorage.setItem('pikpakLoginData', JSON.stringify(loginData.value))
-        } else {
-          window.localStorage.removeItem('pikpakLoginData')
-        }
-        message.success('登录成功')
-        router.push((route.query.redirect || '/') + '')
-      }
-    })
-    .catch(() => {
-      loading.value = false
-    })
-}
+const loading = ref(false)
 const remember = ref(false)
-const dialog = useDialog()
-const showMessage = () => {
-  if(remember.value) {
-    dialog.warning({
-        title: '警告',
-        content: '记住登陆是指浏览器本地明文保存用户名密码用于下次自动登陆，请勿在非信任设备选择',
-        positiveText: '确定',
-        negativeText: '不确定',
-        onPositiveClick: () => {
-        },
-        onNegativeClick: () => {
-          remember.value = false
-        },
-      })
+const message = useMessage()
+const captcha = ref()
+
+async function loginPost() {
+  if (loading.value) return
+  const username = loginData.value.username.trim()
+  const password = loginData.value.password
+  if (!username || !password) return message.error('请输入邮箱和密码')
+  loading.value = true
+  try {
+    const captcha_token = await captcha.value.verify('signin', username)
+    const data = await authPost('auth/signin', { username, password, captcha_token })
+    saveSession(data, remember.value)
+    loginData.value.password = ''
+    message.success('登录成功')
+    const redirect = route.query.redirect
+    await router.replace(typeof redirect === 'string' && /^\/(?!\/)/.test(redirect) ? redirect : '/')
+  } catch (error) {
+    message.error(errorMessage(error))
+  } finally {
+    loading.value = false
   }
 }
+
 const getApk = () => {
-  http.get('https://api-drive.mypikpak.com/package/v1/apk/url/225815')
+  http.get('https://api-drive.mypikpak.com/package/v1/apk/url/' + encodeURIComponent(inviteCode))
     .then((res:any) => {
       window.open(res.data.apk_url)
     })

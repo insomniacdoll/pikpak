@@ -9,7 +9,7 @@
         <div class="logo-box__text">PikPak</div>
       </div>
       <div class="login-box">
-        <n-form label-align="left" style="padding-top: 30px;" :model="loginData" :rules="rules" ref="formRef" label-placement="left" label-width="0" class="login-form">
+        <n-form @submit.prevent label-align="left" style="padding-top: 30px;" :model="loginData" :rules="rules" ref="formRef" label-placement="left" label-width="0" class="login-form">
           <n-form-item path="email">
             <n-input v-model:value="loginData.email" placeholder="请输入邮箱"></n-input>
           </n-form-item>
@@ -28,9 +28,6 @@
           <n-form-item path="password1">
             <n-input  :disabled="!loginData.password" v-model:value="loginData.password1" placeholder="请再次输入密码" @keyup.enter="register" type="password" show-password-on="mousedown"></n-input>
           </n-form-item>
-          <!-- <n-form-item label="">
-            <n-checkbox v-model:checked="invite">接受邀请获得10天vip</n-checkbox>
-          </n-form-item> -->
           <n-form-item>
             <n-button type="primary" class="block" :loading="loading" @click="register">注册</n-button>
           </n-form-item>
@@ -48,31 +45,30 @@
         </n-tooltip>
       </div>
     </div>
+    <CaptchaDialog ref="captcha" />
   </div>
 </template>
 
 <script setup lang='ts'>
-import { ref } from '@vue/reactivity';
-import { NForm, NFormItem, NInput, NButton, useMessage, NAlert, useDialog, NTooltip, NIcon, NInputGroup, FormRules, NCheckbox } from 'naive-ui'
-import http from '../utils/axios'
+import { ref } from 'vue'
+import { NForm, NFormItem, NInput, NButton, useMessage, NTooltip, NIcon, NInputGroup, FormRules } from 'naive-ui'
+import CaptchaDialog from '../components/CaptchaDialog.vue'
+import { authPost, errorMessage } from '../utils/axios'
+import { saveSession } from '../utils/session'
+import { useVerification } from '../utils/verification'
 import { useRouter } from 'vue-router'
 import { BrandGoogle } from '@vicons/tabler'
-import {  onUnmounted } from '@vue/runtime-core'
-import axios from 'axios';
 const loginData = ref({
   email: '',
   password: '',
   password1: '',
   name: '',
-  verification_code: '',
-  captcha_token: '',
-  verification_id: ''
+  verification_code: ''
 })
 const formRef = ref()
 const validatePasswordSame = (rule:any, value:string) => {
   return !value || value === loginData.value.password
 }
-const invite = ref(false)
 const rules:FormRules = {
   email: [
     { required: true, message: '请输入邮箱', trigger: 'blur' },
@@ -108,144 +104,37 @@ const rules:FormRules = {
     { required: true, message: '请输入验证码', trigger: 'blur' },
   ],
 }
-const changeEmail = (value:string) => {
-  console.log(value)
-}
-const codeLoading  = ref(false)
 const loading = ref(false)
 const router = useRouter()
 const message = useMessage()
-// 32随机数
-const randomString = () =>  {
-    let len = 32;
-    let chars ='abcdefhijkmnprstwxyz2345678';
-    let maxPos = chars.length;
-    let character = '';
-    for (let i = 0; i < len; i++) {
-        character += chars.charAt(Math.floor(Math.random() * maxPos))
+const { captcha, time, codeLoading, requestCode, verifyCode } = useVerification('email')
+
+function sendCode() {
+  const username = loginData.value.email.trim()
+  if (!username.includes('@')) return message.error('请输入邮箱')
+  requestCode(username)
+}
+
+function register() {
+  if (loading.value || codeLoading.value) return
+  formRef.value.validate(async (errors: unknown) => {
+    if (errors || loading.value) return
+    loading.value = true
+    try {
+      const username = loginData.value.email.trim()
+      const { action, verification_token, captcha_token } = await verifyCode(username, loginData.value.verification_code)
+      const account = { email: username, name: loginData.value.name, password: loginData.value.password }
+      const data = await authPost('auth/' + action, { ...account, verification_token, captcha_token })
+      saveSession(data, false)
+      message.success(action === 'signin' ? '登录成功' : '注册成功')
+      await router.replace('/')
+    } catch (error) {
+      message.error(errorMessage(error))
+    } finally {
+      loading.value = false
     }
-    return character;
-}
-const deviceId = randomString()
-const initCaptcha = (uid?:string) => {
-  return http.post('https://user.mypikpak.com/v1/shield/captcha/init?client_id=YNxT9w7GMdWvEOKa', {
-    action: loginData.value.captcha_token ? 'POST:/v1/auth/signup': "POST:/v1/auth/verification",
-    captcha_token: loginData.value.captcha_token || '',
-    client_id: "YNxT9w7GMdWvEOKa",
-    device_id: deviceId,
-    meta: {
-      "email": loginData.value.email,
-    },
-    redirect_uri: "xlaccsdk01://xunlei.com/callback?state\u003dharbor"
-  })
-    .then((res:any) => {
-      if(res.data && res.data.captcha_token) {
-        loginData.value.captcha_token = res.data.captcha_token
-      }
-    })
-}
-const sendCode = () => {
-  if(!loginData.value.email) {
-    return false
-  } else {
-    loginData.value.captcha_token = ''
-    codeLoading.value = true
-    initCaptcha()
-      .then(() => {
-        http.post('https://user.mypikpak.com/v1/auth/verification?client_id=YNxT9w7GMdWvEOKa', {
-          captcha_token: loginData.value.captcha_token,
-          client_id: "YNxT9w7GMdWvEOKa",
-          email: loginData.value.email,
-          locale: "zh-cn",
-          target: "ANY",
-          // phone_number
-        })
-        .then((res:any) => {
-          loginData.value.verification_id = res.data.verification_id
-          coutdown()
-        })
-        .finally(() => {
-          codeLoading.value = false
-        })
-      })
-      .catch(() =>{
-        codeLoading.value = false
-      })
-  }
-}
-const time = ref(60)
-const timer = ref()
-const coutdown = () => {
-  time.value = 59
-  timer.value && clearInterval(timer.value)
-  timer.value = setInterval(() => {
-    time.value--
-    if(time.value <= 0) {
-      clearInterval(timer.value)
-      time.value = 60
-      return
-    }
-  }, 1000)
-}
-const register = (e:Event) => {
-  e.preventDefault()
-  formRef.value.validate((errors:any)=>{
-    if(!errors) {
-      loading.value = true
-        http.post('https://user.mypikpak.com/v1/auth/verification/verify?client_id=YNxT9w7GMdWvEOKa', {
-          client_id: "YNxT9w7GMdWvEOKa",
-          verification_id: loginData.value.verification_id,
-          verification_code: loginData.value.verification_code
-        }).then((res:any) => {
-          initCaptcha()
-            .then(() => {
-              http.post('https://user.mypikpak.com/v1/auth/signup?client_id=YNxT9w7GMdWvEOKa', {
-                captcha_token: loginData.value.captcha_token,
-                client_id: 'YNxT9w7GMdWvEOKa',
-                client_secret: "dbw2OtmVEeuUvIptb1Coyg",
-                email: loginData.value.email,//username
-                name: loginData.value.name,
-                password: loginData.value.password,
-                verification_token: res.data.verification_token
-              })
-                .then((res:any) => {
-                  // if(invite.value) {
-                  vipInvite(res.data)
-                  // }
-                  window.localStorage.setItem('pikpakLogin', JSON.stringify(res.data))
-                  window.localStorage.removeItem('pikpakLoginData')
-                  message.success('注册成功')
-                  router.push('/')
-                })
-                .catch((err:any) => {
-                  loading.value = false
-                })
-            })
-        })
-          .catch((err:any) => {
-            loading.value = false
-          })
-    }
-    
   })
 }
-const vipInvite = (loginData:any) => {
-  axios.get('https://invite.z7.workers.dev/' + loginData.sub, {
-      headers: {
-        'authorization': loginData.token_type + ' ' + loginData.access_token
-      }
-    })
-      .then((res:any) => {
-        // if(res.data.invited_days) {
-        //   window.$message.success('恭喜您，您已成功增加' + res.data.invited_days + '天')
-        // } else {
-        //   window.$message.error('您已经邀请过了')
-        // }
-      })
-}
-onUnmounted(() => {
-  timer.value && clearInterval(timer.value)
-})
 </script>
 
 <style >

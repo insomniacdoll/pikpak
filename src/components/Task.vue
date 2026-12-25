@@ -54,7 +54,7 @@
 <script setup lang="ts">
 import { ref } from '@vue/reactivity';
 import { onMounted, onUnmounted, watch } from '@vue/runtime-core'
-import http from '../utils/axios'
+import http, { handleApiFailure } from '../utils/axios'
 import { NEllipsis, NScrollbar, NProgress, NIcon, NPopconfirm, NSpin } from 'naive-ui'
 import { byteConvert } from '../utils'
 import { CircleX } from '@vicons/tabler'
@@ -90,8 +90,9 @@ import { CircleX } from '@vicons/tabler'
             getTask()
           }, 30000)
         }
-        loading.value = false
       })
+      .catch(handleApiFailure)
+      .finally(() => { loading.value = false })
   }
   const deleteTask = (key:number) => {
     http.delete('https://api-drive.mypikpak.com/drive/v1/tasks', {

@@ -7,12 +7,16 @@
 <script setup lang="ts">
 import axios from 'axios';
 import http from '../utils/axios'
+import { getSession } from '../utils/session'
+import { inviteWorker } from '../config'
 
   const invite = () => {
-    const loginData = JSON.parse(window.localStorage.getItem('pikpakLogin') || '{}')
-    axios.get('https://invite.z7.workers.dev/' + loginData.sub, {
+    const loginData = getSession()
+    if (!loginData) return window.$message.error('请先登录')
+    if (!inviteWorker || inviteWorker === 'DIRECT') return window.$message.error('未配置邀请服务')
+    axios.get(inviteWorker + '/' + loginData.sub, {
       headers: {
-        'authorization': loginData.token_type + ' ' + loginData.access_token
+        'authorization': (loginData.token_type || 'Bearer') + ' ' + loginData.access_token
       }
     })
       .then((res:any) => {

@@ -239,7 +239,7 @@
 <script setup lang="ts">
 import { ref } from '@vue/reactivity';
 import { h, computed, onMounted, watch, nextTick } from '@vue/runtime-core'
-import http, { notionHttp } from '../utils/axios'
+import http, { handleApiFailure } from '../utils/axios'
 import { useRoute, useRouter } from 'vue-router'
 import { DataTableColumns, NDataTable, NTime, NEllipsis, NModal, NCard, NInput, NBreadcrumb, NBreadcrumbItem, NIcon, useThemeVars, NButton, NTooltip, NSpace, NScrollbar, NSpin, NDropdown, useDialog, NAlert, useNotification, NotificationReactive, NSelect, NForm, NFormItem, NTag, NText, NInputGroup } from 'naive-ui'
 import { CirclePlus, CircleX, Dots, Share, Copy as IconCopy, SwitchHorizontal, LetterA, ZoomQuestion } from '@vicons/tabler'
@@ -514,6 +514,7 @@ import axios from 'axios';
         filesList.value = filesList.value.concat(data.files)
         pageToken.value = data.next_page_token
       })
+      .catch(handleApiFailure)
       .finally(() => {
         loading.value = false
       })
@@ -532,6 +533,7 @@ import axios from 'axios';
         .then(res => {
           parentInfo.value = res.data
         })
+        .catch(handleApiFailure)
     }
   }
   watch(route, () => {

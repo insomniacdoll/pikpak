@@ -45,7 +45,7 @@
 <script setup lang="ts">
 import { ref } from '@vue/reactivity';
 import { h, onMounted } from '@vue/runtime-core'
-import http from '../utils/axios'
+import http, { handleApiFailure } from '../utils/axios'
 import { DataTableColumns, NDataTable, NTime, NEllipsis, NBreadcrumb, NBreadcrumbItem, NSpace, NText, NPopconfirm, NIcon, NTooltip, NScrollbar, NSpin } from 'naive-ui'
 import { byteConvert } from '../utils'
 import { CircleX, CornerUpLeftDouble } from '@vicons/tabler'
@@ -161,6 +161,7 @@ import { CircleX, CornerUpLeftDouble } from '@vicons/tabler'
         filesList.value = filesList.value.concat(data.files)
         pageToken.value = data.next_page_token
       })
+      .catch(handleApiFailure)
       .finally(() => {
         loading.value = false
       })

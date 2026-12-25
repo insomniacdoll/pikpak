@@ -1,5 +1,6 @@
 <template>
   <div class="list-page">
+    <router-link v-if="!signedIn" to="/login" style="color: #306eff">返回登录</router-link>
     <n-collapse :default-expanded-names="['-1', '0', '2', '3']">
       <n-collapse-item name="-1" >
         <template #header>
@@ -36,30 +37,17 @@
           </n-form-item>
         </n-form>
       </n-collapse-item>
-      <n-collapse-item name="1" title="自动登录设置">
-        <template #header>自动登录设置   <a @click.stop="" href="https://www.tjsky.net/?p=220#i-6" target="_blank"> <n-icon style="vertical-align: middle;" size="20" color="#d03050"><zoom-question></zoom-question></n-icon> </a></template>
-        <n-form label-width="100px" label-align="left" label-placement="left">
-          <n-form-item label="是否开启">
-            <n-switch v-model:value="loginSwitch"></n-switch>
-          </n-form-item>
-          <template v-if="loginSwitch">
-            <n-form-item label="用户名">
-              <n-input v-model:value="loginData.username" placeholder="用户名"></n-input>
-            </n-form-item>
-            <n-form-item label="密码">
-              <n-input v-model:value="loginData.password" type="password" show-password-on="mousedown"></n-input>
-            </n-form-item>
-          </template>
-          <n-form-item>
-            <n-button type="primary" @click="loginPost">保存</n-button>
-          </n-form-item>
-        </n-form>
+      <n-collapse-item v-if="signedIn" name="1" title="自动登录设置">
+        <n-switch v-model:value="loginSwitch" /> 在此设备记住登录
+        <p>开启后，浏览器会保存登录令牌。请勿在公共设备上开启。</p>
+        <n-button type="primary" @click="loginPost">保存</n-button>
       </n-collapse-item>
       <n-collapse-item name="3" title="代理设置">
+        <p>代理会接收密码和登录令牌。请只填写自己管理的 HTTPS Worker 地址。</p>
         <n-input type="textarea" v-model:value="proxyData" rows="4" placeholder="支持多个随机，一行一个，为空则不代理"></n-input>
         <p></p>
         <n-button type="primary" @click="proxyPost">保存设置</n-button>
-        <n-text @click="proxyReset">恢复默认</n-text>
+        <n-button text @click="proxyReset">恢复默认</n-button>
       </n-collapse-item>
       <n-collapse-item title="关于" name="2">
         <n-space>
@@ -71,7 +59,7 @@
         </n-space>
         <br />
       </n-collapse-item>
-      <n-collapse-item title="功能列表" name="3">
+      <n-collapse-item title="功能列表" name="4">
         <n-log :lines="logs"></n-log>
       </n-collapse-item>
     </n-collapse>
@@ -82,9 +70,10 @@
 import { ref } from '@vue/reactivity';
 import { onMounted } from '@vue/runtime-core';
 import http from '../utils/axios'
-import { NForm, NFormItem, NButton, NInput, NCollapse, NCollapseItem, NSpace, NSwitch, useDialog, NAlert, NLog, NIcon } from 'naive-ui'
+import { NForm, NFormItem, NButton, NInput, NCollapse, NCollapseItem, NSpace, NSwitch, NAlert, NLog, NIcon } from 'naive-ui'
 import { ZoomQuestion } from '@vicons/tabler'
-import {proxy as proxyDefault} from '../config'
+import { getProxies, normalizeProxy } from '../config'
+import { getSession, isRemembered, saveSession } from '../utils/session'
 const logs = ref([
   '手机注册登陆',
   '添加推广下载',
@@ -129,39 +118,31 @@ const testAria2 = () => {
     })
     .catch(error => console.error('Error:', error))
 }
-const loginSwitch = ref(false)
-const loginData = ref({
-  username: '',
-  password: ''
-})
-const dialog = useDialog()
+const signedIn = !!getSession()
+const loginSwitch = ref(isRemembered())
 const loginPost = () => {
-  if(loginSwitch.value) {
-    dialog.warning({
-      title: '警告',
-      content: '记住登陆是指浏览器本地明文保存用户名密码用于下次自动登陆，请勿在非信任设备选择',
-      positiveText: '确定',
-      negativeText: '不确定',
-      onPositiveClick: () => {
-        window.localStorage.setItem('pikpakLoginData', JSON.stringify(loginData.value))
-      },
-      onNegativeClick: () => {
-      },
-    })
-  } else {
-    window.localStorage.removeItem('pikpakLoginData')
+  const session = getSession()
+  if (!session) return window.$message.error('请先登录')
+  saveSession(session, loginSwitch.value)
+  window.$message.success('保存成功')
+}
+const proxyData = ref(getProxies().join('\n'))
+const proxyPost = () => {
+  try {
+    const values = proxyData.value.split('\n').map(item => item.trim()).filter(Boolean).map(normalizeProxy)
+    localStorage.setItem('proxy', JSON.stringify(values))
+    localStorage.setItem('isSettingProxy', 'true')
+    proxyData.value = values.join('\n')
+    window.$message.success('代理设置已保存')
+  } catch {
+    window.$message.error('请填写有效的 HTTPS Worker 地址')
   }
 }
-const proxyData = ref('')
-const proxyPost = () => {
-  let proxyValue = proxyData.value.split('\n').filter(item => item != '')
-  window.localStorage.setItem('proxy', JSON.stringify(proxyValue))
-  window.localStorage.setItem('isSettingProxy', 'true')
-}
 const proxyReset = () => {
-  window.localStorage.setItem('proxy', JSON.stringify(proxyDefault))
-  window.localStorage.removeItem('isSettingProxy')
-  proxyData.value = proxyDefault.join('\n')
+  localStorage.removeItem('proxy')
+  localStorage.removeItem('isSettingProxy')
+  proxyData.value = getProxies().join('\n')
+  window.$message.success('已恢复默认代理')
 }
 onMounted(() => {
   let aria2 = JSON.parse(window.localStorage.getItem('pikpakAria2') || '{}')
@@ -171,26 +152,16 @@ onMounted(() => {
   if(aria2.host) {
     aria2Data.value = aria2
   }
-  let login = JSON.parse(window.localStorage.getItem('pikpakLoginData') || '{}')
-  if(login.username && login.password) {
-    loginData.value = login
-    loginSwitch.value = true 
-  }
-  let proxy = JSON.parse(window.localStorage.getItem('proxy') || '[]')
-  if(proxy.length) {
-    proxyData.value = proxy.join('\n')
-  }
 })
 const telegramUrl = ref()
 const goTelegram = () => {
-  let login = JSON.parse(window.localStorage.getItem('pikpakLogin') || '{}')
-  if(!login && !login.access_token) {
+  const login = getSession()
+  if (!login) {
     window.$message.error('请先登陆')
     return false
   }
   
   let matchArray = telegramUrl.value &&  decodeURIComponent(telegramUrl.value).match(/(^|&)token=([^&]*)(&|$)/)
-  console.log(matchArray)
   if(!matchArray || !matchArray.length || matchArray.length != 4) {
     window.$message.error('请输入正确链接')
     return false
