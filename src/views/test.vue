@@ -1,34 +1,24 @@
 <template>
-  <div>
+  <main class="upload-page">
     <n-upload ref="uploadRef" :show-retry-button="false" @remove="moveFile" multiple :show-file-list="false" v-model:file-list="fileListRef" :default-upload="false" @change="changeFile">
-        <n-upload-dragger style="width: 100vw; height: 100vh;">
+        <n-upload-dragger class="drop-zone">
           <n-upload-file-list style="text-align: left" v-if="fileListRef?.length" @click.stop="(e:Event) => e.preventDefault()"></n-upload-file-list>
-          <template v-else>
-            <div style="margin-bottom: 12px;">
-              <n-icon size="48" :depth="3">
-                <cloud-upload></cloud-upload>
-              </n-icon>
-            </div>
-            <n-text style="font-size: 16px;">点击或者拖动文件到该区域来上传</n-text>
-            <n-text type="info" style="margin: 8px 0 0 0;">
-              支持链接上拼上id传到指定文件夹哦~(/t/12154sds)
-            </n-text>  
-            <n-p depth="3" style="margin: 8px 0 0 0;">
-              请不要上传敏感数据，比如你的银行卡号和密码，信用卡号有效期和安全码
-            </n-p>
-            <n-text type="warning" style="margin: 8px 0 0 0;">
-              记得解决浏览器跨域问题哦
-            </n-text>  
-          </template>
+          <div v-else class="upload-help">
+            <n-icon size="48"><cloud-upload /></n-icon>
+            <h1>点击或拖动文件到这里上传</h1>
+            <p>在链接末尾添加文件夹 ID 可指定上传目录，例如 /t/12154sds。</p>
+            <p>请勿上传银行卡号、密码、信用卡安全码等敏感信息。</p>
+            <p>请确认浏览器允许跨域请求。</p>
+          </div>
         </n-upload-dragger>
     </n-upload>
-</div>
+  </main>
 </template>
 
 <script lang="ts" setup>
   import Gcid from '../utils/gcid.worker?worker'
   import * as Comlink from 'comlink'
-  import {  NUpload, UploadFileInfo, NUploadDragger, NUploadFileList, NIcon, NP, NText } from 'naive-ui'
+  import {  NUpload, UploadFileInfo, NUploadDragger, NUploadFileList, NIcon } from 'naive-ui'
   import { ref } from '@vue/reactivity'
   import http from '../utils/axios'
   import OSS from 'ali-oss'
@@ -218,3 +208,21 @@ import { CloudUpload } from '@vicons/tabler'
     
   }
 </script>
+
+<style scoped>
+.upload-page {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: var(--gutter);
+  box-sizing: border-box;
+  background: var(--surface);
+}
+.upload-page :deep(.n-upload) { width: min(640px, 100%); min-width: 0; }
+.upload-page :deep(.n-upload-trigger) { width: 100%; }
+.upload-page .drop-zone { padding: clamp(20px, 6vw, 56px); background: white; border-radius: 16px; }
+.upload-help { display: grid; justify-items: center; gap: 14px; overflow-wrap: anywhere; }
+.upload-help .n-icon { color: var(--blue); }
+p { margin: 0; color: var(--muted); }
+</style>

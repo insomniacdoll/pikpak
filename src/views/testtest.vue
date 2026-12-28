@@ -1,10 +1,15 @@
 <template>
-<button @click="invite">接受邀请</button>
-<br><br>
-<button @click="inviteInfo">我的邀请</button>
+  <main class="list-page">
+    <header class="page-heading"><h1>邀请</h1></header>
+    <div class="control-row">
+      <n-button type="primary" @click="invite">接受邀请</n-button>
+      <n-button @click="inviteInfo">我的邀请</n-button>
+    </div>
+  </main>
 </template>
 
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
 import axios from 'axios';
 import http from '../utils/axios'
 import { getSession } from '../utils/session'
@@ -38,3 +43,8 @@ import { inviteWorker } from '../config'
       })
   }
 </script>
+
+
+<style scoped>
+.page-heading { margin-bottom: var(--group-gap); }
+</style>

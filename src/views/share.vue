@@ -1,40 +1,79 @@
 <template>
-  <div class="list-page">
-    <n-alert title="感谢@shabitt" type="info" closable>
-      <n-space>
-        <a href="https://t.me/shabitt" target="_blank">作者</a>
-        <a href="https://shimily.notion.site/shimily/f90e8e28b55e423185f44c89c53c573c?v=b69a268a91c946ce9238f947100070a4"  target="_blank">地址</a>
-      </n-space>
-    </n-alert>
-    <br />
-    <n-alert title="请先设置默认上传目录" type="error" v-if="!uploadFolder || !uploadFolder.id">
-      请先在文件列表操作选择设置默认 <a href="https://www.tjsky.net/?p=220#i-4" target="_blank"> <n-icon style="vertical-align: middle;" size="20" color="#d03050"><zoom-question></zoom-question></n-icon> </a>
-    </n-alert>
-    
-    <n-alert title="默认目录" type="success" v-else>
-      {{uploadFolder.name}}
-    </n-alert>
-    <br />
-    
-    <n-scrollbar style="max-height: calc(100vh - 300px);" @scroll="scrollHandle">
-      <n-data-table :bordered="false" size="small" :data="list" :columns="columns"></n-data-table>
-      <div class="loading" v-if="loading">
-        <n-spin size="small" />加载中
+  <div class="list-page table-page">
+    <header class="page-heading">
+      <h1>资源库</h1>
+      <div class="control-row credits">
+        <a href="https://t.me/shabitt" target="_blank">感谢 @shabitt</a>
+        <a href="https://shimily.notion.site/shimily/f90e8e28b55e423185f44c89c53c573c?v=b69a268a91c946ce9238f947100070a4" target="_blank">查看原库</a>
       </div>
-    </n-scrollbar>
+    </header>
+    <n-alert v-if="!uploadFolder?.id" title="请先设置默认上传目录" type="info">
+      在文件列表中打开文件夹的「更多操作」，选择「设为默认目录」。
+      <a href="https://www.tjsky.net/?p=220#i-4" target="_blank">查看帮助</a>
+    </n-alert>
+    <n-alert v-else type="success" class="upload-folder">默认目录为 {{ uploadFolder.name }}</n-alert>
+    <div class="table-scroll" @scroll="scrollHandle">
+      <n-data-table :bordered="false" table-layout="fixed" size="small" :data="list" :columns="columns" />
+      <div class="loading" v-if="loading"><n-spin size="small" />加载中</div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from '@vue/reactivity'
-import { h, onMounted } from '@vue/runtime-core'
-import { DataTableColumns, NDataTable, NText, NTime, NAlert, NSpace, NScrollbar, NSpin, NIcon } from 'naive-ui'
-import { ZoomQuestion } from '@vicons/tabler'
+import { computed, ref, h, onMounted } from 'vue'
+import { DataTableColumns, NDataTable, NButton, NTime, NAlert, NSpin } from 'naive-ui'
 import http, { notionHttp, errorMessage } from '../utils/axios'
+import { useMediaQuery } from '../utils/useMediaQuery'
 
-const columns = ref<DataTableColumns>([])
+const compact = useMediaQuery('(max-width: 720px)')
+const list = ref<any[]>([])
+function field(item: any) {
+  if (!item) return '—'
+  switch (item.type) {
+    case 'rich_text':
+    case 'title':
+      return item[item.type].map((part: any) => part.plain_text).join('') || '—'
+    case 'select':
+      return item.select?.name || '—'
+    case 'created_time':
+      return h(NTime, { time: new Date(item.created_time), format: 'MM-dd HH:mm' })
+    default:
+      return '—'
+  }
+}
 
-const list = ref()
+const columns = computed<DataTableColumns>(() => {
+  const keys = Object.keys(list.value[0]?.properties || {}).filter(k => !['发布人', '发布日期', '分类', '标签'].includes(k))
+  const primary = keys.includes('名称') ? '名称' : keys[0]
+  const others = keys.filter(key => key !== primary)
+  const result: DataTableColumns = []
+  if (compact.value || keys.length > 5) {
+    result.push({
+      title: primary || '名称', key: primary || 'name',
+      render: (row: any) => h('details', { class: 'resource-details' }, [
+        h('summary', [field(row.properties[primary])]),
+        ...others.map(key => h('div', [h('strong', key), field(row.properties[key])]))
+      ])
+    })
+  } else {
+    for (const key of keys) {
+      result.push({
+        title: key, key, width: key === '大小' ? 96 : undefined,
+        ellipsis: { tooltip: { placement: 'bottom' } },
+        render: (row: any) => field(row.properties[key])
+      })
+    }
+  }
+  result.push({
+    title: '操作', key: 'action', width: 66, align: 'right',
+    render: (row: any) => h(NButton, {
+      text: true, type: 'primary', class: 'save-resource',
+      disabled: !row.properties['链接']?.rich_text?.[0]?.plain_text,
+      onClick: () => addUrl(row.properties['链接'].rich_text[0].plain_text)
+    }, { default: () => '保存' })
+  })
+  return result
+})
 const loading = ref(false)
 const nextCursor = ref()
 const getList = () => {
@@ -50,62 +89,6 @@ const getList = () => {
     }
     list.value = list.value.concat(res.data.results)
     nextCursor.value = res.data.has_more && res.data.next_cursor
-    if(columns.value.length == 0) {
-      if(list.value.length) {
-        for(let k in list.value[0].properties) {
-          if(k !== '发布人' && k !== '发布日期' && k !== '分类' && k !== '标签') {
-            columns.value.push({
-              title: k,
-              key: k,
-              ellipsis: {
-                tooltip: {
-                  placement: k === '名称' ? 'right' : 'bottom'
-                },
-              },
-              width: k === '大小' ? 100 : (k === '名称' ? 1000 : undefined),
-              render: (row:any) => {
-                const item = row.properties[k]
-                switch (item.type) {
-                  case 'rich_text': case 'title':
-                    return h('div', {}, {
-                      default: () => item[item.type] && item[item.type].length && item[item.type].map((listItem:any) => listItem.plain_text)
-                    })
-                    break
-                  case 'select':
-                    return h('div', {
-                      style: {
-                        color: row.properties[k].select.color
-                      }
-                    }, item.select.name)
-                    break
-                  case 'created_time':
-                    return h(NTime, {
-                      time: new Date(item.created_time),
-                      type: 'date',
-                      format: 'MM-dd HH:MM'
-                    })
-                    break
-                  default :
-                    return '--'
-                }
-              }
-            })
-          }
-        }
-      }
-      columns.value.push({
-        title: '操作',
-        key: 'action',
-        width: 80,
-        align: 'right',
-        render: (row:any) => h(NText, {
-          type: 'primary',
-          onClick: () => {
-            addUrl(row.properties['链接'].rich_text[0].plain_text)
-          }
-        }, {default: () => '保存'})
-      })
-    }
   })
   .catch(error => {
     loading.value = false
@@ -157,7 +140,7 @@ const addUrl = (url:string) => {
 }
 
 const scrollHandle = (e:any) =>  {
-  if(e.target.offsetHeight - e.target.scrollTop < 30) {
+  if(e.target.clientHeight + e.target.scrollTop >= e.target.scrollHeight - 30) {
     if(nextCursor.value && !loading.value) {
       getList()
     }
@@ -170,15 +153,12 @@ onMounted(() => {
 })
 </script>
 
-<style>
-
-.list-page .loading {
-  margin-top: 20px;
-  text-align: center;
-  color: rgba(37, 38, 43, 0.36);
-}
-.list-page .loading .n-spin-body {
-  vertical-align: middle;
-  margin-right: 10px;
-}
+<style scoped>
+.credits { font-size: 13px; gap: 16px; }
+.credits a { color: var(--muted); display: inline-flex; align-items: center; min-height: 36px; }
+.upload-folder, :deep(.resource-details) { overflow-wrap: anywhere; }
+:deep(.resource-details summary) { padding: 8px 0; cursor: pointer; }
+:deep(.resource-details div) { margin-block: 8px; color: var(--muted); }
+:deep(.resource-details strong) { display: block; }
+:deep(.save-resource) { min-width: 42px; min-height: 40px; }
 </style>

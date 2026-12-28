@@ -1,68 +1,87 @@
 <template>
-  <div class="list-page">
-    <router-link v-if="!signedIn" to="/login" style="color: #306eff">返回登录</router-link>
-    <n-collapse :default-expanded-names="['-1', '0', '2', '3']">
-      <n-collapse-item name="-1" >
-        <template #header>
-          绑定telegram   <a @click.stop="" href="https://www.tjsky.net/?p=220#Telegram" target="_blank"> <n-icon style="vertical-align: middle;" size="20" color="#d03050"><zoom-question></zoom-question></n-icon> </a>
-        </template>
-        <n-input v-model:value="telegramUrl" placeholder="复制telegram绑定链接到这"></n-input>
-        <p></p>
-        <n-button :disabled="!telegramUrl" type="primary" @click="goTelegram">Telegram绑定</n-button>
-        <a href="https://t.me/PikPak_Bot" target="_blank">Telegram机器人地址</a>
-      </n-collapse-item>
-      <n-collapse-item name="0" title="aria2设置">
-        <template #header>aria2设置   <a @click.stop="" href="https://www.tjsky.net/?p=220#arai2" target="_blank"> <n-icon style="vertical-align: middle;" size="20" color="#d03050"><zoom-question></zoom-question></n-icon> </a></template>
-        <n-form label-width="100px" label-align="left" label-placement="left">
-          <n-form-item label="aria2链接：">
-            <n-input v-model:value="aria2Data.host" placeholder="例如http://localhost:6800/jsonrpc"></n-input>
-          </n-form-item>
-          <n-form-item label="aria2Token：">
-            <n-input v-model:value="aria2Data.token" type="password" show-password-on="mousedown"></n-input>
-          </n-form-item>
-          <n-form-item label="文件夹设置：">
-            <n-switch v-model:value="aria2Data.dir" >
-              <template #checked>选择文件夹时保存文件夹结构</template>
-              <template #unchecked>选择文件夹时仅保存文件</template>
-            </n-switch>
-          </n-form-item>
-          <n-alert title="由于浏览器限制，请按下图设置开始混合模式" type="info"  v-if="aria2Data.host && aria2Data.host.indexOf('https://') === -1 && aria2Data.host.indexOf('http://localhost') == -1 && aria2Data.host.indexOf('http://127.0.0.1') === -1">
-            <img src="../assets/aria2-tip-1.png" alt=""> 
-            <br />
-            <br />
-            <img src="../assets/aria2-tip-2.png" alt="">
-          </n-alert>
-          <n-form-item>
-            <n-button type="primary" @click="testAria2">测试并保存</n-button>
-          </n-form-item>
-        </n-form>
-      </n-collapse-item>
-      <n-collapse-item v-if="signedIn" name="1" title="自动登录设置">
-        <n-switch v-model:value="loginSwitch" /> 在此设备记住登录
+  <div class="list-page settings">
+    <header class="page-heading">
+      <h1>设置</h1>
+      <router-link v-if="!signedIn" to="/login">返回登录</router-link>
+    </header>
+    <details open>
+      <summary>代理设置</summary>
+      <div class="settings-body">
+        <p>代理会接收密码和登录令牌。请只填写自己管理的 HTTPS Worker 地址。</p>
+        <n-input type="textarea" v-model:value="proxyData" :rows="3" :input-props="{ 'aria-label': '代理地址' }"
+          placeholder="每行一个地址，多个地址随机使用。留空则不使用代理。" />
+        <div class="control-row">
+          <n-button type="primary" @click="proxyPost">保存设置</n-button>
+          <n-button @click="proxyReset">恢复默认</n-button>
+        </div>
+      </div>
+    </details>
+    <details v-if="signedIn">
+      <summary>自动登录设置</summary>
+      <div class="settings-body">
+        <div class="control-row">
+          <n-switch v-model:value="loginSwitch" aria-label="在此设备记住登录" />
+          在此设备记住登录
+        </div>
         <p>开启后，浏览器会保存登录令牌。请勿在公共设备上开启。</p>
         <n-button type="primary" @click="loginPost">保存</n-button>
-      </n-collapse-item>
-      <n-collapse-item name="3" title="代理设置">
-        <p>代理会接收密码和登录令牌。请只填写自己管理的 HTTPS Worker 地址。</p>
-        <n-input type="textarea" v-model:value="proxyData" rows="4" placeholder="支持多个随机，一行一个，为空则不代理"></n-input>
-        <p></p>
-        <n-button type="primary" @click="proxyPost">保存设置</n-button>
-        <n-button text @click="proxyReset">恢复默认</n-button>
-      </n-collapse-item>
-      <n-collapse-item title="关于" name="2">
-        <n-space>
-          <a href="https://mypikpak.com/" target="_blank" class="n-button">官方网站</a>
-          <a href="https://t.me/pikpak_userservice" target="_blank" class="n-button">官方交流群</a>
-          <a href="https://github.com/mumuchenchen/pikpak" target="_blank" class="n-button">开源仓库</a>
-          <a href="https://www.tjsky.net/?p=201" target="_blank" class="n-button">部署教程</a>
+      </div>
+    </details>
+    <details :open="signedIn">
+      <summary>绑定 Telegram</summary>
+      <div class="settings-body">
+        <n-input v-model:value="telegramUrl" placeholder="粘贴 Telegram 绑定链接" :input-props="{ 'aria-label': 'Telegram 绑定链接' }" />
+        <div class="control-row">
+          <n-button :disabled="!telegramUrl" type="primary" @click="goTelegram">绑定 Telegram</n-button>
+          <a href="https://t.me/PikPak_Bot" target="_blank">Telegram 机器人</a>
+          <a href="https://www.tjsky.net/?p=220#Telegram" target="_blank">绑定帮助</a>
+        </div>
+      </div>
+    </details>
+    <details :open="signedIn">
+      <summary>aria2 设置</summary>
+      <div class="settings-body">
+        <div class="fields">
+          <div>
+            <label for="aria-host">aria2 地址</label>
+            <n-input v-model:value="aria2Data.host" :input-props="{ id: 'aria-host' }" placeholder="http://localhost:6800/jsonrpc" />
+          </div>
+          <div>
+            <label for="aria-token">aria2 令牌</label>
+            <n-input v-model:value="aria2Data.token" :input-props="{ id: 'aria-token' }" type="password"
+              show-password-on="mousedown" placeholder="输入令牌" />
+          </div>
+        </div>
+        <div class="control-row">
+          <n-switch v-model:value="aria2Data.dir" aria-label="保留文件夹结构" />
+          {{ aria2Data.dir ? '保留文件夹结构' : '仅保存文件' }}
+        </div>
+        <n-alert title="请按图示设置混合模式" type="info" v-if="aria2Data.host && aria2Data.host.indexOf('https://') === -1 && aria2Data.host.indexOf('http://localhost') == -1 && aria2Data.host.indexOf('http://127.0.0.1') === -1">
+          <img src="../assets/aria2-tip-1.png" alt="从地址栏打开网站设置">
+          <img src="../assets/aria2-tip-2.png" alt="网站设置中的不安全内容选项">
+        </n-alert>
+        <div class="control-row">
+          <n-button type="primary" @click="testAria2">测试并保存</n-button>
+          <a href="https://www.tjsky.net/?p=220#arai2" target="_blank">设置帮助</a>
+        </div>
+      </div>
+    </details>
+    <details open>
+      <summary>关于</summary>
+      <div class="settings-body">
+        <div class="control-row">
+          <a href="https://mypikpak.com/" target="_blank">官方网站</a>
+          <a href="https://t.me/pikpak_userservice" target="_blank">官方交流群</a>
+          <a href="https://github.com/mumuchenchen/pikpak" target="_blank">开源仓库</a>
+          <a href="https://www.tjsky.net/?p=201" target="_blank">部署教程</a>
           <a href="https://t.me/mumuchenchen" target="_blank">问题反馈</a>
-        </n-space>
-        <br />
-      </n-collapse-item>
-      <n-collapse-item title="功能列表" name="4">
-        <n-log :lines="logs"></n-log>
-      </n-collapse-item>
-    </n-collapse>
+        </div>
+      </div>
+    </details>
+    <details>
+      <summary>功能列表</summary>
+      <ul><li v-for="line in logs" :key="line">{{ line }}</li></ul>
+    </details>
   </div>
 </template>
 
@@ -70,8 +89,7 @@
 import { ref } from '@vue/reactivity';
 import { onMounted } from '@vue/runtime-core';
 import http from '../utils/axios'
-import { NForm, NFormItem, NButton, NInput, NCollapse, NCollapseItem, NSpace, NSwitch, NAlert, NLog, NIcon } from 'naive-ui'
-import { ZoomQuestion } from '@vicons/tabler'
+import { NButton, NInput, NSwitch, NAlert } from 'naive-ui'
 import { getProxies, normalizeProxy } from '../config'
 import { getSession, isRemembered, saveSession } from '../utils/session'
 const logs = ref([
@@ -182,14 +200,27 @@ const goTelegram = () => {
 }
 </script>
 
-<style>
-.list-page {
-  padding: 40px;
+<style scoped>
+.settings { max-width: 900px; }
+.page-heading { margin-bottom: 20px; }
+details { border-top: 1px solid var(--line); padding-block: 6px; }
+summary { cursor: pointer; font-weight: 600; font-size: 17px; padding: 12px 0; color: var(--ink); }
+summary::marker { color: var(--muted); font-size: .75em; }
+.settings-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--group-gap);
+  padding: 4px 0 18px;
 }
-
-@media(max-width: 968px) {
-  .list-page {
-    padding: 10px;
-  }
+.settings-body > * { max-width: 100%; }
+.fields { display: grid; width: 100%; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--group-gap); }
+.fields label { display: block; margin-bottom: 8px; }
+p { color: var(--muted); margin: 0; }
+img { display: block; max-width: 100%; margin-top: 14px; }
+a { display: inline-flex; align-items: center; min-height: 36px; }
+.control-row { column-gap: 16px; }
+@media (max-width: 640px) {
+  .fields { grid-template-columns: minmax(0, 1fr); }
 }
 </style>

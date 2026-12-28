@@ -1,17 +1,16 @@
 <template>
-  <n-modal :show="!!url" :mask-closable="false" @esc="cancel">
-    <n-card title="请完成 PikPak 安全验证" style="width: min(440px, 96vw)" closable @close="cancel">
-      <iframe v-if="url && !local" :src="url" title="PikPak 安全验证" referrerpolicy="no-referrer"
-        style="border: 0; width: 100%; height: min(500px, 70vh)"></iframe>
-      <p><a :href="url" target="_blank" rel="noopener noreferrer" style="color: #306eff">在新窗口验证</a></p>
-      <n-button block @click="cancel">取消验证</n-button>
-    </n-card>
-  </n-modal>
+  <app-modal :show="!!url" :mask-closable="false" title="请完成 PikPak 安全验证" @update:show="cancel">
+    <iframe v-if="url && !local" :src="url" title="PikPak 安全验证" referrerpolicy="no-referrer"
+      style="border: 0; width: 100%; height: min(500px, 70vh)"></iframe>
+    <p><a :href="url" target="_blank" rel="noopener noreferrer">在新窗口验证</a></p>
+    <n-button block @click="cancel">取消验证</n-button>
+  </app-modal>
 </template>
 
 <script setup lang="ts">
 import { onUnmounted, ref } from 'vue'
-import { NButton, NCard, NModal } from 'naive-ui'
+import AppModal from './AppModal.vue'
+import { NButton } from 'naive-ui'
 import { authPost } from '../utils/axios'
 import { deviceId, randomId } from '../utils/session'
 

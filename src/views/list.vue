@@ -1,237 +1,130 @@
 <template>
-  <div class="list-page list-page-files" >
-    <div class="header">
-      <div class="title n-ellipsis">
-        <n-breadcrumb separator=">">
-          <n-breadcrumb-item>
-            <router-link to="/list">文件</router-link>
-          </n-breadcrumb-item>
-          <n-breadcrumb-item v-if="parentInfo && parentInfo.name">
-            {{parentInfo.name}}
-          </n-breadcrumb-item>
-        </n-breadcrumb>
+  <div class="list-page table-page">
+    <header class="page-heading">
+      <h1 v-if="parentInfo?.name" class="file-path">
+        <router-link to="/list">文件</router-link>
+        <n-icon><chevron-right /></n-icon>
+        <span :title="parentInfo.name">{{ parentInfo.name }}</span>
+      </h1>
+      <h1 v-else>{{ route.name === 'video' ? '视频' : route.name === 'image' ? '图片' : '文件' }}</h1>
+      <div class="page-actions">
+        <n-button aria-label="添加自定义菜单" title="添加自定义菜单" @click="showUserMenu = true">
+          <template #icon><n-icon><adjustments /></n-icon></template>
+          <span class="menu-label">自定义菜单</span>
+        </n-button>
+        <n-button type="primary" title="添加链接或新建文件夹" @click="showAddUrl = true">
+          <template #icon><n-icon><plus /></n-icon></template>
+          添加
+        </n-button>
       </div>
-      <div class="action">
-        <n-space>
-          <n-button type="default" @click="movePost" v-if="moveFiles?.length">
-            粘贴已剪切{{moveFiles.length}}项资源
-          </n-button>
-          <n-button v-if="copyFiles?.length" @click="copyPost">
-            粘贴已复制{{copyFiles.length}}项资源
-          </n-button>
-          <n-button  @click="showUserMenu = true">
-            添加自定义菜单
-          </n-button>
-          <n-icon :color="themeVars.primaryColor"  @click="showAddUrl = true">
-            <circle-plus></circle-plus>
-          </n-icon>
-        </n-space>
-      </div>
+    </header>
+    <div v-if="moveFiles?.length || copyFiles?.length" class="page-actions">
+      <n-button v-if="moveFiles?.length" @click="movePost">粘贴已剪切的 {{ moveFiles.length }} 项</n-button>
+      <n-button v-if="copyFiles?.length" @click="copyPost">粘贴已复制的 {{ copyFiles.length }} 项</n-button>
     </div>
-    <n-scrollbar style="max-height: calc(100vh - 190px);" @scroll="scrollHandle">
-      <n-data-table v-model:checked-row-keys="checkedRowKeys"  :row-key="row => row.id" :data="filesList" size="small" :columns="columns" :bordered="false"></n-data-table>
-      <div class="loading" v-if="loading">
-        <n-spin size="small" />加载中
-      </div>
-    </n-scrollbar>
-    <task-vue ref="taskRef"></task-vue>
-    <div class="outer-wrapper static show" v-if="checkedRowKeys.length">
-      <div class="toolbar-wrapper">
-        <div class="toolbar-item" @click="batchCopyAll">
-          <n-tooltip>
-            <template #trigger>
-              <n-icon>
-                <icon-copy></icon-copy>
-              </n-icon>
-            </template>
-            复制所选
-          </n-tooltip>
-        </div>
-        <div class="toolbar-item" @click="batchMoveAll">
-          <n-tooltip>
-            <template #trigger>
-              <n-icon>
-                <switch-horizontal></switch-horizontal>
-              </n-icon>
-            </template>
-            剪切所选
-          </n-tooltip>
-        </div>
-        <div class="toolbar-item" @click="aria2All">
-          <n-tooltip>
-            <template #trigger>
-              <n-icon>
-                <letter-a></letter-a>
-              </n-icon>
-            </template>
-            推送到Aria2
-          </n-tooltip>
-        </div>
-        <div class="toolbar-item" @click="copyAll">
-          <n-tooltip>
-            <template #trigger>
-              <n-icon>
-                <share></share>
-              </n-icon>
-            </template>
-            分享秒传
-          </n-tooltip>
-        </div>
-        <div class="toolbar-item" @click="deleteFile(checkedRowKeys)">
-          <n-tooltip>
-            <template #trigger>
-              <n-icon>
-                <circle-x></circle-x>
-              </n-icon>
-            </template>
-            删除所选
-          </n-tooltip>
-        </div>
-      </div>
+    <div v-if="checkedRowKeys.length" class="selection-bar" role="group" aria-label="批量操作">
+      <span>已选 {{ checkedRowKeys.length }} 项</span>
+      <button class="icon-button" aria-label="复制所选" title="复制所选" @click="batchCopyAll"><n-icon><icon-copy /></n-icon></button>
+      <button class="icon-button" aria-label="剪切所选" title="剪切所选" @click="batchMoveAll"><n-icon><cut /></n-icon></button>
+      <button class="icon-button" aria-label="推送到 aria2" title="推送到 aria2" @click="aria2All"><n-icon><letter-a /></n-icon></button>
+      <button class="icon-button" aria-label="分享秒传" title="分享秒传" @click="copyAll"><n-icon><share /></n-icon></button>
+      <button class="icon-button danger" aria-label="删除所选" title="删除所选" @click="deleteFile(checkedRowKeys)"><n-icon><trash /></n-icon></button>
     </div>
-    <n-modal v-model:show="showAddUrl">
-      <n-card style="width: 600px;" title="添加链接或新建文件夹">
-        <template #header-extra>
-          <n-icon @click="showAddUrl = false">
-            <circle-x></circle-x>
-          </n-icon>
-        </template>
-        <n-alert :show-icon="false" closable title="添加说明">
-          <div>1.支持Magnet链接(magnet:?xt=urn)，Magent链接只能默认保存到My Pack</div>
-          <div>2.支持秒传链接(PikPak://PikPak Tutorial.mp4|19682618|123)秒传链接默认保存到当前文件夹或第一个文件夹不能保存到根目录</div>
-          <div>3.支持新建文件夹（普通格式，不带:）</div>
-          <div>4.换行添加多个</div>
-        </n-alert>
-        <br />
-        <n-input type="textarea" :rows="4" placeholder="请按说明填写" v-model:value="newUrl"></n-input>
-        <template #action>
-          <n-button :block="true" type="primary" :disabled="!newUrl" @click="addUrl">添加</n-button>
-        </template>
-      </n-card>
-    </n-modal>
-    <n-modal v-model:show="showVideo">
-      <n-card style="width: 100vw; height: 100vh;" :title="fileInfo ? fileInfo.name : '视频'">
-        <template #header-extra>
-          <n-icon @click="showVideo = false">
-            <circle-x></circle-x>
-          </n-icon>
-        </template>
-        <div style="width: 100%; height: 100%">
-          <!-- <Video :src="fileInfo.web_content_link" :type="fileInfo.mime_type"></Video> -->
-          <plyr-vue :video="fileInfo"></plyr-vue>
-        </div>
-      </n-card>
-    </n-modal>
-    
-    <n-modal v-model:show="showImage">
-      <n-card style="width: 100vw; height: 100vh;" :title="fileInfo ? fileInfo.name : '图片'">
-        <template #header-extra>
-          <n-icon @click="showImage = false">
-            <circle-x></circle-x>
-          </n-icon>
-        </template>
-        <div style="width: 100%; height: calc(100vh - 80px);text-align: center;">
-          <img :src="fileInfo?.web_content_link" style="max-width: 100%; max-height: 100%">
-        </div>
-      </n-card>
-    </n-modal>
-    
-    <n-modal v-model:show="showName">
-      <n-card style="width: 600px;" title="修改名称">
-        <template #header-extra>
-          <n-icon @click="showName = false">
-            <circle-x></circle-x>
-          </n-icon>
-        </template>
-        <template v-if="newName">
-          <n-input :placeholder="newName.value" v-model:value="newName.value"></n-input>
-        </template>
-        <template #action>
-          <n-button :block="true" type="primary" :disabled="!newName || !newName.value" @click="namePost">重命名</n-button>
-        </template>
-      </n-card>
-    </n-modal>
-    <n-modal v-model:show="showUserMenu">
-      <n-card style="width: 600px;" title="自定义菜单">
-        <template #header>
-          自定义菜单 <a href="https://www.tjsky.net/?p=220#i-8" target="_blank"> <n-icon style="vertical-align: middle;" size="20" color="#d03050"><zoom-question></zoom-question></n-icon> </a>
-        </template>
-        <template #header-extra>
-          <n-icon @click="showUserMenu = false">
-            <circle-x></circle-x>
-          </n-icon>
-        </template>
-        <n-form label-width="160px" label-align="left" label-placement="left">
-          <n-form-item label="自定义菜单列表：">
-            <n-space>
-              <template v-for="(item, key) in userMenu" :key="key">
-                <n-tag :closable="true" @close="removeUserMenu(key)">{{item.name}}</n-tag>
-              </template>
-            </n-space>
-          </n-form-item>
-          <n-form-item label="自定义菜单名称：">
-            <n-input v-model:value="newMenu.name"></n-input>
-          </n-form-item>
-          <n-form-item label="自定义菜单类型：">
-            <n-select :options="menuTypeList" v-model:value="newMenu.type"></n-select>
-          </n-form-item>
-          <n-form-item label="自定义菜单可插入：">
-            <n-space>
-              <template v-for="(item,k) in menuTextList" :key="k">
-                <n-button @click="newMenu.content = newMenu.content + '{{' + k + '}}'">{{item}}</n-button>
-              </template>
-            </n-space>
-          </n-form-item>
-          <n-form-item label="自定义菜单内容：">
-            <n-input type="textarea" v-model:value="newMenu.content"></n-input>
-          </n-form-item>
-          <n-form-item>
-            <n-button type="primary" @click="addUserMenu">添加</n-button>
-          </n-form-item>
-        </n-form>
-      </n-card>
-    </n-modal>
-    
-    <n-modal v-model:show="showCopy">
-      <n-card style="width: 600px;" title="复制链接">
-        <template #header-extra>
-          <n-icon @click="showCopy = false">
-            <circle-x></circle-x>
-          </n-icon>
-        </template>
-        <n-form label-width="40px" label-align="left" label-placement="left">
-          <template v-for="item in fileInfo?.medias" :key="item.media_id">
-            <n-form-item :label="item.media_name">
-              <n-input-group>
-                <n-input :value="item.link.url"></n-input>
-                <n-button type="primary" @click="copy(item.link.url)">复制</n-button>
-              </n-input-group>
-            </n-form-item>
-          </template>
-          <n-form-item label="链接">
-            <n-input-group>
-              <n-input :value="fileInfo?.web_content_link"></n-input>
-              <n-button type="primary" @click="copy(fileInfo.web_content_link)">复制</n-button>
-            </n-input-group>
-          </n-form-item>
-        </n-form>
-      </n-card>
-    </n-modal>
+    <div class="table-scroll" @scroll="scrollHandle">
+      <n-data-table table-layout="fixed" v-model:checked-row-keys="checkedRowKeys" :row-key="row => row.id" :data="filesList"
+        size="small" :columns="columns" :bordered="false">
+        <template #empty>{{ loading ? '正在加载文件…' : '暂无文件' }}</template>
+      </n-data-table>
+      <div class="loading" v-if="loading && filesList?.length"><n-spin size="small" />加载中</div>
+    </div>
+    <task-vue ref="taskRef" />
+    <app-modal v-model:show="showAddUrl" title="添加链接或新建文件夹">
+      <n-alert :show-icon="false" closable title="添加说明">
+        <div>Magnet 链接（magnet:?xt=urn）保存到 My Pack。</div>
+        <div>秒传链接（如 PikPak://PikPak Tutorial.mp4|19682618|123）保存到当前文件夹。在根目录时，会保存到第一个文件夹。</div>
+        <div>新建文件夹时直接输入名称，名称不能含英文冒号。</div>
+      </n-alert>
+      <n-input class="add-input" type="textarea" :rows="4" placeholder="输入链接或文件夹名称，每行一项" v-model:value="newUrl"></n-input>
+      <template #action>
+        <n-button :block="true" type="primary" :disabled="!newUrl" @click="addUrl">添加</n-button>
+      </template>
+    </app-modal>
+    <app-modal v-model:show="showVideo" media :title="fileInfo ? fileInfo.name : '视频'">
+      <plyr-vue :video="fileInfo" />
+    </app-modal>
 
-    <n-modal v-model:show="showCopyFail">
-      <n-card style="width: 600px;" title="复制失败，自己选择复制">
-        <template #header-extra>
-          <n-icon @click="showCopyFail = false">
-            <circle-x></circle-x>
-          </n-icon>
-        </template>
-        <n-form label-width="0" label-align="left" label-placement="left">
-          <n-form-item>
-            <n-input :value="copyValue"></n-input>
+    <app-modal v-model:show="showImage" media :title="fileInfo ? fileInfo.name : '图片'">
+      <img :src="fileInfo?.web_content_link" :alt="fileInfo?.name">
+    </app-modal>
+
+    <app-modal v-model:show="showName" title="修改名称">
+      <template v-if="newName">
+        <n-input :placeholder="newName.value" v-model:value="newName.value"></n-input>
+      </template>
+      <template #action>
+        <n-button :block="true" type="primary" :disabled="!newName || !newName.value" @click="namePost">重命名</n-button>
+      </template>
+    </app-modal>
+    <app-modal v-model:show="showUserMenu" title="自定义菜单">
+      <template #header>
+        <div class="control-row">自定义菜单 <a href="https://www.tjsky.net/?p=220#i-8" target="_blank" aria-label="自定义菜单帮助"><n-icon size="20"><zoom-question /></n-icon></a></div>
+      </template>
+      <n-form>
+        <n-form-item v-if="userMenu.length" label="已添加的菜单">
+          <div class="control-row">
+            <template v-for="(item, key) in userMenu" :key="key">
+              <n-tag closable @close="removeUserMenu(key)">
+                <span class="menu-name" :title="item.name">{{ item.name }}</span>
+              </n-tag>
+            </template>
+          </div>
+        </n-form-item>
+        <n-form-item label="菜单名称">
+          <n-input v-model:value="newMenu.name"></n-input>
+        </n-form-item>
+        <n-form-item label="菜单类型">
+          <n-select :options="menuTypeList" v-model:value="newMenu.type"></n-select>
+        </n-form-item>
+        <n-form-item label="可插入的字段">
+          <div class="control-row">
+            <template v-for="(item,k) in menuTextList" :key="k">
+              <n-button @click="newMenu.content = newMenu.content + '{{' + k + '}}'">{{item}}</n-button>
+            </template>
+          </div>
+        </n-form-item>
+        <n-form-item label="菜单内容">
+          <n-input type="textarea" v-model:value="newMenu.content"></n-input>
+        </n-form-item>
+        <n-button type="primary" @click="addUserMenu">添加</n-button>
+      </n-form>
+    </app-modal>
+
+    <app-modal v-model:show="showCopy" title="复制链接">
+      <n-form>
+        <template v-for="item in fileInfo?.medias" :key="item.media_id">
+          <n-form-item :label="item.media_name">
+            <div class="field-action">
+              <n-input :value="item.link.url"></n-input>
+              <n-button type="primary" @click="copy(item.link.url)">复制</n-button>
+            </div>
           </n-form-item>
-        </n-form>
-      </n-card>
-    </n-modal>
+        </template>
+        <n-form-item label="链接">
+          <div class="field-action">
+            <n-input :value="fileInfo?.web_content_link"></n-input>
+            <n-button type="primary" @click="copy(fileInfo.web_content_link)">复制</n-button>
+          </div>
+        </n-form-item>
+      </n-form>
+    </app-modal>
+
+    <app-modal v-model:show="showCopyFail" title="复制失败，自己选择复制">
+      <n-form label-width="0" label-align="left" label-placement="left">
+        <n-form-item>
+          <n-input :value="copyValue"></n-input>
+        </n-form-item>
+      </n-form>
+    </app-modal>
 
   </div>
 </template>
@@ -241,8 +134,11 @@ import { ref } from '@vue/reactivity';
 import { h, computed, onMounted, watch, nextTick } from '@vue/runtime-core'
 import http, { handleApiFailure } from '../utils/axios'
 import { useRoute, useRouter } from 'vue-router'
-import { DataTableColumns, NDataTable, NTime, NEllipsis, NModal, NCard, NInput, NBreadcrumb, NBreadcrumbItem, NIcon, useThemeVars, NButton, NTooltip, NSpace, NScrollbar, NSpin, NDropdown, useDialog, NAlert, useNotification, NotificationReactive, NSelect, NForm, NFormItem, NTag, NText, NInputGroup } from 'naive-ui'
-import { CirclePlus, CircleX, Dots, Share, Copy as IconCopy, SwitchHorizontal, LetterA, ZoomQuestion } from '@vicons/tabler'
+import { DataTableColumns, NDataTable, NTime, NInput, NIcon, NButton, NSpin, NDropdown, useDialog, NAlert, useNotification, NotificationReactive, NSelect, NForm, NFormItem, NTag } from 'naive-ui'
+import { Adjustments, ChevronRight, Plus, Dots, Share, Copy as IconCopy, Cut, LetterA, ZoomQuestion, Pencil, Download, Trash } from '@vicons/tabler'
+import FileName from '../components/FileName.vue'
+import AppModal from '../components/AppModal.vue'
+import { useMediaQuery } from '../utils/useMediaQuery'
 import { byteConvert } from '../utils'
 import PlyrVue from '../components/Plyr.vue'
 import TaskVue from '../components/Task.vue'
@@ -263,223 +159,156 @@ import axios from 'axios';
     size: number,
     hash: string
   }
-  const themeVars = useThemeVars()
   const checkedRowKeys = ref<string[]>([])
   const dialog = useDialog()
-  const smallColums = ref<DataTableColumns>([
-    {
-      title: '修改时间',
-      key: 'modified_time',
-      sorter: 'default',
-      align: 'right',
-      render: (row) => {
-        return h(NTime, {
-          time: new Date(String(row.modified_time) || ''),
-          format: 'MM-dd HH:MM',
-        })
-      },
-      className: 'modified_time',
-      width: 160
-    },
-  ])
-  const columns = ref<DataTableColumns>([
-    {
-      type: 'selection'
-    },
-    {
-      title: '名称',
-      key: 'name',
-      sorter: 'default',
-      render: (row:any) => {
-        return h('div', {
-          class: 'file-info',
-          onClick: () => {
-            if(row.kind === 'drive#folder') {
-              router.push('/list/' + row.id)
-            } else if(row.mime_type.indexOf('video') != -1 || row.mime_type.indexOf('image') != -1  || row.mime_type.indexOf('audio') != -1) {
-              getFile(row.id)
-                .then(res => {
-                  fileInfo.value = res.data
-                  if(fileInfo.value.web_content_link) {
-                    if(row.mime_type.indexOf('video') != -1 || row.mime_type.indexOf('audio') != -1) {
-                      showVideo.value = true
-                    } else {
-                      showImage.value = true
-                    }
-                  }
-                })
-            }
-          }
-        }, [
-          h('img', {
-            src: row.thumbnail_link || row.icon_link
-          }),
-          h(NEllipsis, {
-              class: 'title',
-            },
-            {
-              default: () => String(row.name)
-            }
-          ),
-          h('span', {
-            class: 'action'
-          }, '1')
-        ])
-      }
-    },
-    {
-      title: '大小',
-      key: 'size',
-      sorter: (rowA:any, rowB:any) => {
-        return rowA.size - rowB.size
-      },
-      align: 'right',
-      render: (row) => Number(row.size) > 0 ? byteConvert(Number(row.size)) : '',
-      className: 'size',
-      width: 100
-    },
-    {
-      title: '',
-      key: 'action',
-      width: 60,
-      align: 'right',
-      render: (row:any) => h(NSpace, {
-        justify: "end"
-      }, {
-        default: () => [
-          !samllPage.value && h(NText, {
-            type: 'primary',
-            onClick: () => nameModelSHow(row)
-          }, {
-            default: () => '重命名'
-          }),
-          !samllPage.value && h(NText, {
-            type: 'primary',
-            onClick: () => batchCopy([row.id])
-          }, {
-            default: () => '复制'
-          }),
-          !samllPage.value && h(NText, {
-            type: 'primary',
-            onClick: () => batchMove([row.id])
-          }, {
-            default: () => '剪贴'
-          }),
-          !samllPage.value && row.kind === 'drive#file' && h(NText, {
-            type: 'primary',
-            onClick: () => downFile(row.id)
-          }, {
-            default: () => '下载'
-          }),
-          !samllPage.value && h(NText, {
-            type: 'primary',
+  const narrow = useMediaQuery('(max-width: 520px)')
+  const compact = useMediaQuery('(max-width: 640px)')
+  const wide = useMediaQuery('(min-width: 1140px)')
+  const columns = computed<DataTableColumns>(() => {
+    const result: DataTableColumns = [
+      { type: 'selection' },
+      {
+        title: '名称', key: 'name', sorter: 'default',
+        // Keep both sort headers while stacking the size below the name on phones.
+        colSpan: () => narrow.value ? 2 : 1,
+        render: (row: any) => {
+          const folder = row.kind === 'drive#folder'
+          const media = /^(video|audio|image)\//.test(row.mime_type)
+          return h(FileName, {
+            file: row, interactive: folder || media, showSize: narrow.value,
             onClick: () => {
-              dialog.warning({
-                title: '警告',
-                content: '确定删除' + row.name  + '？',
-                positiveText: '确定',
-                negativeText: '不确定',
-                onPositiveClick: () => {
-                  deleteFile(String(row.id))
-                }
-              })
-            }
-          }, {
-            default: () => '删除'
-          }),
-          h(NDropdown, {
-            trigger: 'click',
-            placement: 'bottom-end',
-            options: getFileActions(row),
-            onSelect: (key:string) => {
-              switch (key) {
-                case 'name':
-                  nameModelSHow(row)
-                    break
-                case 'batchCopy':
-                  batchCopy([row.id])
-                  break
-                case 'batchMove':
-                  batchMove([row.id])
-                  break
-                case 'down':
-                  downFile(row.id)
-                  break
-                case 'copyDown':
-                  getFile(row.id)
-                    .then((res:any) => {
-                      fileInfo.value = res.data
-                      showCopy.value = true
-                    })
-                  break
-                case 'aria2Post':
-                  getFile(row.id)
-                    .then((res:any) => {
-                      aria2Post(res)
-                    })
-                  break
-                case 'code':
-                  copy(`PikPak://${row.name}|${row.size}|${row.hash}`)
-                  break
-                case 'base':
-                  window.localStorage.setItem('pikpakUploadFolder', JSON.stringify(row))
-                  break
-                case 'delete': 
-                  dialog.warning({
-                      title: '警告',
-                      content: '确定删除' + row.name  + '？',
-                      positiveText: '确定',
-                      negativeText: '不确定',
-                      onPositiveClick: () => {
-                        deleteFile(String(row.id))
-                      }
-                    })
-                  break
-                case 'sharePikPak':
-                  sharePikPakPassword.value = ''
-                  sharePikpak.value = row
-                  sharePikPakUrl.value = ''
-                  showSharePikPak.value = true
-                  break
-                default:
-                  if(key.indexOf('user') !== -1) {
-                    const userMenuKey = Number(key.replace('user-', ''))
-                    const keyMenu = userMenu.value[userMenuKey]
-                    if(keyMenu) {
-                      getFile(row.id)
-                        .then((res:any) => {
-                          const render =  (template:string) => {
-                            return template.replace(/\{\{(.*?)\}\}/g, (match, key) => {
-                              key = key.trim()
-                              let data = res.data[key]
-                              if(key === 'web_content_link' && res.data.medias && res.data.medias.length > 0) {
-                                data = res.data.medias[0]?.link?.url || data
-                              }
-                              return data
-                            });
-                          }
-                          if(keyMenu.type === 'a') {
-                            window.open(render(keyMenu.content), '_target')
-                          } else if(keyMenu.type === 'copy') {
-                            copy(render(keyMenu.content))
-                          }
-                        })
-                    }
-                  }
-                  break
+              if (folder) router.push('/list/' + row.id)
+              else if (media) {
+                getFile(row.id).then(res => {
+                  fileInfo.value = res.data
+                  if (!fileInfo.value.web_content_link) return
+                  if (row.mime_type.startsWith('image/')) showImage.value = true
+                  else showVideo.value = true
+                })
               }
             }
-          }, {
-            default: () => h(NIcon, {
-              color: '#306eff'
-            }, {
-              default: () => h(Dots)
-            })
           })
-        ]
-      })
+        }
+      }
+    ]
+    if (!compact.value) result.push({
+      title: '修改时间', key: 'modified_time', sorter: 'default', width: 138,
+      className: 'modified_time', align: 'right',
+      render: row => row.modified_time ? h(NTime, { time: new Date(String(row.modified_time)), format: 'MM-dd HH:mm' }) : '—'
+    })
+    result.push({
+      title: '大小', key: 'size', width: narrow.value ? 72 : 106, align: 'right', className: 'size',
+      sorter: (a, b) => Number(a.size) - Number(b.size),
+      render: row => Number(row.size) > 0 ? byteConvert(Number(row.size)) : '—'
+    })
+    result.push({
+      title: '操作', key: 'action', width: wide.value ? 240 : 54, align: 'right',
+      render: (row: any) => {
+        const action = (label: string, icon: typeof Dots, key: string) => h('button', {
+          class: ['icon-button', key === 'more' ? 'more-actions' : 'quick-action', { danger: key === 'delete' }],
+          title: label, 'aria-label': label,
+          onKeydown: key === 'more' ? keepOptionVisible : undefined,
+          onClick: key === 'more' ? undefined : () => selectAction(row, key)
+        }, [h(NIcon, null, { default: () => h(icon) })])
+        return h('div', { class: 'row-actions' }, [
+          ...(wide.value ? [
+            action('重命名', Pencil, 'name'), action('复制', IconCopy, 'batchCopy'), action('剪切', Cut, 'batchMove'),
+            row.kind === 'drive#file' ? action('下载', Download, 'down') : null, action('删除', Trash, 'delete')
+          ] : []),
+          h(NDropdown, {
+            trigger: 'click', placement: 'bottom-end', options: getFileActions(row),
+            onSelect: (key: string) => selectAction(row, key)
+          }, { default: () => action('更多操作', Dots, 'more') })
+        ])
+      }
+    })
+    return result
+  })
+
+  function keepOptionVisible(event: KeyboardEvent) {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    requestAnimationFrame(() => {
+      document.querySelector('.n-dropdown-option-body--pending')?.scrollIntoView({ block: 'nearest' })
+    })
+  }
+  function selectAction(row: any, key: string) {
+    switch (key) {
+      case 'name':
+        nameModelSHow(row)
+        break
+      case 'batchCopy':
+        batchCopy([row.id])
+        break
+      case 'batchMove':
+        batchMove([row.id])
+        break
+      case 'down':
+        downFile(row.id)
+        break
+      case 'copyDown':
+        getFile(row.id)
+          .then((res:any) => {
+            fileInfo.value = res.data
+            showCopy.value = true
+          })
+        break
+      case 'aria2Post':
+        getFile(row.id)
+          .then((res:any) => {
+            aria2Post(res)
+          })
+        break
+      case 'code':
+        copy(`PikPak://${row.name}|${row.size}|${row.hash}`)
+        break
+      case 'base':
+        window.localStorage.setItem('pikpakUploadFolder', JSON.stringify(row))
+        break
+      case 'delete':
+        dialog.warning({
+            title: '警告',
+            content: '确定删除' + row.name  + '？',
+            positiveText: '确定',
+            negativeText: '不确定',
+            onPositiveClick: () => {
+              deleteFile(String(row.id))
+            }
+          })
+        break
+      case 'sharePikPak':
+        sharePikPakPassword.value = ''
+        sharePikpak.value = row
+        sharePikPakUrl.value = ''
+        showSharePikPak.value = true
+        break
+      default:
+        if(key.indexOf('user') !== -1) {
+          const userMenuKey = Number(key.replace('user-', ''))
+          const keyMenu = userMenu.value[userMenuKey]
+          if(keyMenu) {
+            getFile(row.id)
+              .then((res:any) => {
+                const render =  (template:string) => {
+                  return template.replace(/\{\{(.*?)\}\}/g, (match, key) => {
+                    key = key.trim()
+                    let data = res.data[key]
+                    if(key === 'web_content_link' && res.data.medias && res.data.medias.length > 0) {
+                      data = res.data.medias[0]?.link?.url || data
+                    }
+                    return data
+                  });
+                }
+                if(keyMenu.type === 'a') {
+                  window.open(render(keyMenu.content), '_target')
+                } else if(keyMenu.type === 'copy') {
+                  copy(render(keyMenu.content))
+                }
+              })
+          }
+        }
+        break
     }
-  ])
+  }
   const loading = ref(false)
   const pageToken = ref()
   const getFileList = () => {
@@ -541,14 +370,7 @@ import axios from 'axios';
   })
   const aria2Data = ref()
   const parentInfo = ref()
-  const samllPage = ref(true)
   onMounted(() => {
-    const width = document.body.clientWidth
-    if(width > 968) {
-      samllPage.value = false
-      columns.value.splice(2, 0, ...smallColums.value)
-      columns.value[columns.value.length - 1].width = 300
-    }
     let aria2 = JSON.parse(window.localStorage.getItem('pikpakAria2') || '{}')
     if(aria2.dir === undefined) {
       aria2.dir = true
@@ -893,7 +715,7 @@ import axios from 'axios';
       }
     }
   }
-  
+
   const batchMoveAll = (items:object) => {
     let text:string[] = []
     filesList.value.forEach((item:FileInfo) => {
@@ -1174,142 +996,17 @@ import axios from 'axios';
   }
 </script>
 
-<style>
-
-.header {
-  height: 40px;
-  display: flex;
-  align-items: center;
-  margin-bottom: 24px;
-  justify-content: space-between;
-  white-space: nowrap;
-  flex-shrink: 0;
-  font-size: 16px;
+<style scoped>
+.menu-name { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.add-input { margin-top: 16px; }
+.file-path { display: flex; gap: 8px; align-items: center; }
+.file-path .n-icon { flex: none; color: var(--muted); font-size: 19px; }
+.file-path a { color: var(--muted); flex: none; }
+.file-path span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 600px) {
+  .menu-label { display: none; }
+  .page-actions :deep(.n-button[aria-label="添加自定义菜单"]) { width: 42px; padding: 0; }
+  .page-actions :deep(.n-button[aria-label="添加自定义菜单"] .n-button__icon) { margin: 0; }
+  .file-path { font-size: 18px; gap: 3px; }
 }
-.header .title {
-  flex: 1;
-  width: 0;
-  text-overflow: ellipsis;
-  margin-right: 20px;
-}
-.header .action {
-  font-size: 24px;
-}
-.n-data-table-td {
-  cursor: pointer;
-}
-.n-data-table-td.modified_time,.n-data-table-th.modified_time {
-  color: rgba(37, 38, 43, 0.36);
-}
-.n-data-table-td.size,.n-data-table-th.szie {
-  color: rgba(37, 38, 43, 0.36);
-}
-.file-info {
-  display: flex;
-  align-items: center;
-}
-.file-info img {
-  width: 28px;
-  height: 28px;
-  margin-right: 20px;
-}
-.file-info .title {
-  flex: 1;
-  width: 0;
-}
-.file-info .action {
-  display: none;
-}
-.list-page {
-  padding: 40px;
-}
-@media(max-width: 968px) {
-  .list-page {
-    padding: 10px;
-  }
-  .file-info img {
-    display: none;
-  }
-}
-.list-page .loading {
-  margin-top: 20px;
-  text-align: center;
-  color: rgba(37, 38, 43, 0.36);
-}
-.list-page .loading .n-spin-body {
-  vertical-align: middle;
-  margin-right: 10px;
-}
-.list-page-files {
-  padding-bottom: 80px;
-}
-.list-page-files .n-data-table-td .n-space .n-text{
-  font-size: 12px;
-}
-.outer-wrapper {
-  opacity: 0;
-  position: absolute;
-  left: 50%;
-  bottom: 52px;
-  transform: translateX(-50%);
-  z-index: 5;
-  transition: opacity 0.3s ease;
-}
-.outer-wrapper.static {
-  animation: move-down ease 0.3s;
-}
-.outer-wrapper.show {
-  opacity: 1;
-}
-.outer-wrapper.show.static {
-  animation: move-up ease 0.3s;
-}
-.toolbar-wrapper {
-  display: -ms-flexbox;
-  display: flex;
-  align-items: center;
-  padding: 8px 16px;
-  border-radius: 10px;
-  border: 1px solid #84858d33;
-  background: #000;
-  overflow: visible;
-  user-select: none;
-  box-shadow: 0 0 1px 1px rgba(28, 28, 32, 0.05),
-    0 8px 24px rgba(28, 28, 32, 0.12);
-}
-.toolbar-item {
-  border-radius: 5px;
-  padding: 6px;
-  font-size: 18px;
-  cursor: pointer;
-  transition: background 0.3s ease;
-  color: #fff;
-  margin-left: 8px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-.toolbar-item:first-child {
-  margin-left: 0;
-}
-.tool-icon {
-  font-size: 18px;
-}
-@keyframes move-down {
-  0% {
-    bottom: 52px;
-  }
-  100% {
-    bottom: -52px;
-  }
-}
-@keyframes move-up {
-  0% {
-    bottom: -52px;
-  }
-  100% {
-    bottom: 52px;
-  }
-}
-
 </style>

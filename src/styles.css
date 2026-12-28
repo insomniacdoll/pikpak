@@ -1,0 +1,185 @@
+:root {
+  --blue: #245ddc;
+  --ink: #16243b;
+  --muted: #596b85;
+  --line: #e5eaf2;
+  --surface: #f5f8fd;
+  --tint: #e4edff;
+  --icon-gap: 6px;
+  --control-gap: 10px;
+  --group-gap: 18px;
+  --gutter: clamp(16px, 3vw, 48px);
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: var(--ink);
+}
+body { margin: 0; }
+h1, h2 { margin: 0; color: var(--ink); font-weight: 650; line-height: 1.35; }
+h1 { font-size: 25px; }
+h2 { font-size: 18px; }
+a { color: var(--blue); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 3px; }
+:where(button:not(.n-button)) {
+  color: inherit;
+  font: inherit;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+:where(a, button, summary, [tabindex]):focus-visible, .n-button:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 28px;
+  font-weight: 720;
+  letter-spacing: -1.2px;
+  line-height: 1.2;
+}
+.brand img { width: 36px; height: 36px; }
+button.icon-button {
+  display: inline-grid;
+  place-items: center;
+  height: 40px;
+  width: 40px;
+  flex: none;
+  color: var(--muted);
+  border-radius: 9px;
+  font-size: 21px;
+}
+button.icon-button:hover, button.icon-button:focus-visible {
+  color: var(--blue);
+  background: var(--tint);
+}
+.field-action, .control-row {
+  display: flex;
+  align-items: center;
+  gap: var(--control-gap);
+  min-width: 0;
+}
+.control-row { flex-wrap: wrap; }
+.field-action { width: 100%; }
+.field-action > .n-input { min-width: 0; flex: 1; }
+.field-action > .n-button { flex: none; }
+.n-dropdown-option + .n-dropdown-option { margin-top: 4px; }
+.n-base-select-option { border-block: 2px solid transparent; background-clip: padding-box; }
+.n-dialog .n-dialog__action, .n-popconfirm .n-popconfirm__action { flex-wrap: wrap; gap: var(--control-gap); }
+.n-dialog .n-dialog__action > .n-button, .n-popconfirm .n-popconfirm__action > .n-button { margin: 0; }
+.n-form-item-blank, .n-alert .n-alert-body, .n-card .n-card-header__main { min-width: 0; }
+.n-modal.n-card, .n-dialog.n-modal, .n-popover, .n-message, .n-notification {
+  max-width: calc(100vw - 28px);
+  overflow-wrap: anywhere;
+}
+.n-modal.n-card { width: 560px; }
+.n-modal .n-card-header { gap: 8px; }
+.n-modal .n-card-header__main { line-height: 1.45; }
+.n-modal .n-card__content { min-width: 0; }
+/* A menu anchored near the middle must fit both above and below its button. */
+.n-dropdown-menu {
+  max-height: min(50vh - 42px, 560px);
+  max-height: min(50dvh - 42px, 560px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.n-modal .n-tag { max-width: 100%; }
+.n-modal .n-tag__content { min-width: 0; }
+.n-dropdown-option-body__label { max-width: calc(100vw - 86px); overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 600px) {
+  :root { --gutter: 16px; }
+  h1 { font-size: 22px; }
+  .brand { font-size: 24px; gap: 8px; }
+  .brand img { width: 30px; height: 30px; }
+  .n-modal.n-card > :is(.n-card-header, .n-card__content, .n-card__action) { padding-inline: 16px; }
+  .n-input .n-input__input-el, .n-input .n-input__textarea-el { font-size: 16px; }
+  .field-action > .n-button { padding-inline: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.list-page {
+  padding: var(--gutter);
+  box-sizing: border-box;
+  min-width: 0;
+}
+.table-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  height: 100%;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+.page-heading, .page-actions, .selection-bar, .row-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--control-gap);
+}
+.page-heading, .page-actions { flex-wrap: wrap; }
+.page-heading { justify-content: space-between; min-height: 42px; }
+.page-heading h1 { flex: 1; min-width: 0; }
+.page-actions { margin-left: auto; }
+.table-scroll { flex: 1; min-height: 150px; overflow: auto; }
+.table-scroll .n-data-table-td { height: 54px; box-sizing: border-box; overflow-wrap: anywhere; }
+.table-scroll .n-data-table-td:is(.modified_time, .size) {
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.table-scroll .n-data-table-th { position: sticky; top: 0; z-index: 2; }
+.table-scroll .n-data-table-th:first-child { border-top-left-radius: 9px; }
+.table-scroll .n-data-table-th:last-child { border-top-right-radius: 9px; }
+.loading { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 22px; color: var(--muted); }
+.row-actions { justify-content: flex-end; gap: var(--icon-gap); }
+.row-actions .icon-button { height: 36px; width: 32px; font-size: 19px; }
+.row-actions .more-actions { color: var(--ink); }
+.row-actions .danger:hover, .selection-bar .danger:hover { background: #ffe9ec; color: #b12342; }
+@media (hover: hover) and (pointer: fine) {
+  .n-data-table-tr:not(:hover):not(:focus-within) .quick-action { opacity: 0; }
+}
+.selection-bar {
+  background: var(--tint);
+  padding: 4px 8px 4px 16px;
+  border-radius: 10px;
+  color: var(--blue);
+  gap: var(--icon-gap);
+  flex-wrap: wrap;
+}
+.selection-bar > span { margin-right: auto; }
+.selection-bar button { color: inherit; }
+.selection-bar button:hover { background: white; }
+.media-modal.n-card.n-modal {
+  width: 100%;
+  max-width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  border-radius: 0;
+  border: 0;
+}
+.media-modal .n-card-header__main { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.media-modal > .n-card__content {
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.media-modal .n-card__content > img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.media-modal .plyr { width: 100%; min-width: 0; }
+@media (max-width: 600px) {
+  .table-page { gap: 14px; }
+  .page-actions { gap: 8px; }
+  .selection-bar { padding-inline: 8px; font-size: 13px; }
+  .selection-bar .icon-button { width: clamp(36px, 10vw, 40px); }
+  .row-actions .more-actions { width: 40px; height: 40px; }
+  .table-scroll .n-data-table-td, .table-scroll .n-data-table-th { padding-inline: 5px; }
+  .table-scroll .n-data-table-td { height: 58px; }
+  .table-scroll .n-data-table-th { font-size: 13px; }
+}

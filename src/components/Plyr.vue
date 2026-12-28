@@ -43,9 +43,6 @@ import 'plyr/dist/plyr.css'
 .plyr--video {
   height: 100%;
 }
-.plyr--audio {
-  margin-top: 320px;
-}
 .plyr video {
   object-fit: contain;
   position: absolute;

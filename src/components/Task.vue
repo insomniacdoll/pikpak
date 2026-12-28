@@ -1,53 +1,29 @@
 <template>
-  <div class="container">
-    <div class="content " :class="{hide: hide}">
-      <div class="status-bar" @click="hide = !hide">
-        <div class="status-bar-wrapper">
-          {{filesList?.length || 0}}项保存中 &nbsp;  <n-spin size="small" v-if="loading"/>
+  <div class="task-dock" @keydown.esc="hide = true">
+    <button class="status-bar" :aria-expanded="!hide" @click="hide = !hide">
+      <n-icon><cloud-download /></n-icon>
+      {{ filesList?.length ? filesList.length + ' 项保存中' : '保存任务' }}
+      <n-spin size="small" v-if="loading" />
+      <n-icon class="chevron"><chevron-up /></n-icon>
+    </button>
+    <div class="task-list" v-if="!hide" @scroll="scrollHandle">
+      <div v-if="!filesList?.length" class="loading">{{ loading ? '加载中…' : '暂无保存任务' }}</div>
+      <div v-for="(item, key) in filesList" :key="item.id" class="task">
+        <img v-if="item.icon_link" :src="item.icon_link" alt="">
+        <n-icon v-else size="24"><file /></n-icon>
+        <div class="task-info">
+          <div class="task-name" :title="item.file_name">{{ item.file_name }}</div>
+          <small>{{ byteConvert(item.file_size) }} · {{ item.message }}</small>
+          <n-progress type="line" :percentage="item.progress" :height="5" />
         </div>
-      </div>
-      <div class="task-list">
-        <n-scrollbar style="max-height: 400px;"  @scroll="scrollHandle">
-          <template v-for="(item, key) in filesList" :key="item.id">
-            <div class="task">
-              <div class="task-info">
-                <div class="task-file-icon">
-                  <img :src="item.icon_link" />
-                </div>
-                <div class="task-info-wrapper">
-                  <div class="task-file-name">
-                    <n-ellipsis :tooltip="{width: 'trigger'}">
-                      {{item.file_name}}
-                    </n-ellipsis>
-                  </div>
-                  <div class="task-desc-wrapper">
-                    <div class="task-desc">
-                      {{ byteConvert(item.file_size) }}
-                    </div>
-                    <div class="task-dot"></div>
-                    <div class="task-desc">
-                      {{item.message}}
-                    </div>
-                  </div>
-                </div>
-                <div class="task-progress" style="width: 60px; margin-right: 6px;">
-                  <n-progress type="line" :percentage="item.progress" processing indicator-placement="inside"></n-progress>
-                </div>
-                <n-popconfirm @positive-click="deleteTask(key)" placement="right">
-                  <template #trigger>
-                    <n-icon color="#306eff">
-                      <circle-x></circle-x>
-                    </n-icon>
-                  </template>
-                  确定删除？
-                </n-popconfirm>
-              </div>
-            </div>
+        <n-popconfirm @positive-click="deleteTask(key)" placement="top-end">
+          <template #trigger>
+            <button class="icon-button" aria-label="删除任务"><n-icon><x /></n-icon></button>
           </template>
-        </n-scrollbar>
+          确定删除？
+        </n-popconfirm>
       </div>
-      <p class="bottom" v-if="!hide" @click="hide = true">收起</p>
-    </div> 
+    </div>
   </div>
 </template>
 
@@ -55,9 +31,9 @@
 import { ref } from '@vue/reactivity';
 import { onMounted, onUnmounted, watch } from '@vue/runtime-core'
 import http, { handleApiFailure } from '../utils/axios'
-import { NEllipsis, NScrollbar, NProgress, NIcon, NPopconfirm, NSpin } from 'naive-ui'
+import { NProgress, NIcon, NPopconfirm, NSpin } from 'naive-ui'
 import { byteConvert } from '../utils'
-import { CircleX } from '@vicons/tabler'
+import { X, CloudDownload, ChevronUp, File } from '@vicons/tabler'
   const filesList = ref()
   const loading = ref(false)
   const hasTask = ref(0)
@@ -109,7 +85,7 @@ import { CircleX } from '@vicons/tabler'
       })
   }
   const scrollHandle = (e:any) =>  {
-    if(e.target.offsetHeight - e.target.scrollTop < 30) {
+    if(e.target.clientHeight + e.target.scrollTop >= e.target.scrollHeight - 30) {
       if(pageToken.value && !loading.value) {
         getTask()
       }
@@ -131,201 +107,43 @@ import { CircleX } from '@vicons/tabler'
   })
 </script>
 
-<style>
-.container {
-  position: fixed;
-  width: 375px;
-  right: 32px;
-  bottom: 28px;
+<style scoped>
+.task-dock { position: relative; align-self: flex-end; }
+.status-bar, .task { display: flex; gap: 10px; align-items: center; }
+button.status-bar {
+  min-height: 42px;
+  padding: 0 14px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
 }
-@media(max-width: 968px) {
-  .container {
-    width: 100%;
-    right: 0;
-    bottom: 0;
-    left: 0;
-  }
-}
-.container *,
-.container *::before,
-.container *::after {
-  box-sizing: border-box;
-}
-.container p {
-  margin-top: 0;
-  margin-bottom: 0;
-  margin-left: 0;
-  margin-right: 0;
-  padding-top: 0;
-  padding-bottom: 0;
-  padding-left: 0;
-  padding-right: 0;
-  border: 0;
-  font-size: 100%;
-  font-family: inherit;
-  vertical-align: baseline;
-}
-.content {
-  width: 100%;
-  max-height: 530px;
-  min-height: 54px;
-  background: #fff;
-  box-shadow: 0 0 1px 1px rgba(28, 28, 32, 0.05),
-    0 8px 24px rgba(28, 28, 32, 0.12);
-  border-radius: 5px;
-  transition: max-height 0.66s cubic-bezier(0.66, 0, 0.01, 1);
-  overflow: hidden;
-}
-.content.hide {
-  max-height: 54px;
-}
-.bottom {
-  cursor: pointer;
-  position: absolute;
-  width: 100%;
-  height: 30px;
-  left: 0;
-  font-size: 14px;
-  line-height: 1.5;
-  text-align: center;
-  bottom: 0;
-  border-radius: 0 0 5px 5px;
-  background: #fff;
-  box-shadow: 0 -8px 8px #fff;
-  transition: color 0.3s ease;
-}
-.bottom:hover {
-  color: #306eff;
-}
-.status-bar {
-  height: 54px;
-  position: relative;
-  z-index: 1;
-  background: #fff;
-}
-.status-bar .status-bar-wrapper:last-child {
-  display: flex;
-}
-.status-bar .status-bar-wrapper {
-  display: none;
-  position: absolute;
-  top: 0;
-  left: 0;
-  height: 100%;
-  width: 100%;
-  align-items: center;
-  padding-left: 22px;
-  cursor: pointer;
-  transition: background-color 0.3s ease;
-  background-color: #fff;
-  font-size: 14px;
-}
-.status-bar .status-bar-wrapper:hover {
-  background-color: #84858d14;
-}
+button.status-bar:hover, button.status-bar[aria-expanded="true"] { color: var(--blue); background: var(--tint); }
+.status-bar .n-icon { font-size: 20px; }
+.chevron { margin-left: auto; transition: transform .2s; }
+[aria-expanded="true"] .chevron { transform: rotate(180deg); }
 .task-list {
-  overflow: auto;
-  max-height: 464px;
-  padding-bottom: 30px;
-  font-size: 14px;
-  line-height: 1;
-  border-radius: 0 0 5px 5px;
-  margin: 0;
-  background: #fff;
-  box-sizing: border-box;
-}
-.task-list::before {
-  display: block;
-  position: sticky;
-  content: "";
-  height: 1px;
-  top: 0;
-  background: rgba(132, 133, 141, 0.08);
-}
-.task-list::after {
-  display: block;
   position: absolute;
-  content: "";
-  height: 1px;
-  top: 0;
-  width: 100%;
-  z-index: 2;
-  background: #fff;
-}
-.task {
-  width: 100%;
-  height: 64px;
-  padding: 14px 18px 14px 16px;
-  position: relative;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 5;
+  width: min(380px, 100vw - 2 * var(--gutter));
   box-sizing: border-box;
+  max-height: min(400px, 55vh);
+  overflow: auto;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 6px 26px #172e551f;
 }
-.task .task-desc-wrapper {
-  display: flex;
-  align-items: center;
-}
-.task .task-file-icon {
-  margin-right: 16px;
-}
-.task .task-file-icon img {
-  width: 36px;
-  height: 36px;
-}
-.task .task-info {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-.task .task-info-wrapper {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  width: 0;
-  margin-right: 20px;
-}
-.task .task-file-name {
-  font-size: 14px;
-  line-height: 1.5;
-  display: inline-block;
-  color: rgb(37, 38, 43);
-  max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.task .task-desc {
-  font-size: 12px;
-  line-height: 1.6;
-  color: rgba(37, 38, 43, 0.36);
-  display: flex;
-  align-items: center;
-}
-.task .task-dot {
-  display: inline-block;
-  padding: 0 7px;
-  align-items: center;
-}
-.task .task-dot::before {
-  content: "";
-  display: block;
-  width: 2px;
-  height: 2px;
-  background: rgba(37, 38, 43, 0.36);
-}
-.task .action-icon {
-  visibility: hidden;
-}
-.task :hover .action-icon {
-  visibility: visible;
-}
-.task-list-end {
-  display: flex;
-  font-size: 12px;
-  line-height: 1.6;
-  color: rgba(37, 38, 43, 0.36);
-  justify-content: center;
-  padding-top: 8px;
-}
-.n-popover {
-  word-break: break-all;
+.task { padding: 12px 8px 12px 16px; }
+.task + .task { border-top: 1px solid var(--line); }
+.task-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.task-name { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.task img { width: 28px; height: 28px; object-fit: contain; }
+.task small { color: var(--muted); }
+@media (max-width: 600px) {
+  .task-dock { align-self: stretch; }
+  .status-bar { width: 100%; }
 }
 </style>
