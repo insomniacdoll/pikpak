@@ -49,7 +49,7 @@
         </div>
       </footer>
     </aside>
-    <div class="workspace-body" :inert="mobile && drawer ? '' : undefined">
+    <div class="workspace-body" :inert="mobile && drawer">
       <header v-if="mobile" class="mobile-bar">
         <button ref="openButton" class="icon-button" aria-label="打开导航" aria-controls="sidebar"
           :aria-expanded="drawer" @click="openDrawer">

@@ -49,11 +49,11 @@
         <n-button :block="true" type="primary" :disabled="!newUrl" @click="addUrl">添加</n-button>
       </template>
     </app-modal>
-    <app-modal v-model:show="showVideo" media :title="fileInfo ? fileInfo.name : '视频'">
+    <app-modal v-model:show="showVideo" media :title="fileInfo?.name || '视频'">
       <plyr-vue :video="fileInfo" />
     </app-modal>
 
-    <app-modal v-model:show="showImage" media :title="fileInfo ? fileInfo.name : '图片'">
+    <app-modal v-model:show="showImage" media :title="fileInfo?.name || '图片'">
       <img :src="fileInfo?.web_content_link" :alt="fileInfo?.name">
     </app-modal>
 
@@ -130,8 +130,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from '@vue/reactivity';
-import { h, computed, onMounted, watch, nextTick } from '@vue/runtime-core'
+import { h, computed, onMounted, ref, watch, nextTick } from 'vue'
 import http, { handleApiFailure } from '../utils/axios'
 import { useRoute, useRouter } from 'vue-router'
 import { DataTableColumns, NDataTable, NTime, NInput, NIcon, NButton, NSpin, NDropdown, useDialog, NAlert, useNotification, NotificationReactive, NSelect, NForm, NFormItem, NTag } from 'naive-ui'
@@ -144,7 +143,7 @@ import PlyrVue from '../components/Plyr.vue'
 import TaskVue from '../components/Task.vue'
 import ClipboardJS from 'clipboard'
 import streamSaver from 'streamsaver'
-import { DropdownMixedOption } from 'naive-ui/lib/dropdown/src/interface'
+import type { DropdownProps } from 'naive-ui'
 import axios from 'axios';
   const filesList = ref()
   const route = useRoute()
@@ -332,7 +331,7 @@ import axios from 'axios';
         with_audit: true,
         page_token: pageToken.value || undefined,
         limit: 100,
-        filters: filters
+        filters: JSON.stringify(filters)
       }
     })
       .then((res:any) => {
@@ -809,10 +808,10 @@ import axios from 'axios';
         thumbnail_size: 'SIZE_LARGE',
         with_audit: true,
         page_token: page || undefined,
-        filters: {
-          "phase": {"eq": "PHASE_TYPE_COMPLETE"},
-          "trashed":{"eq":false}
-        }
+        filters: JSON.stringify({
+          phase: { eq: 'PHASE_TYPE_COMPLETE' },
+          trashed: { eq: false }
+        })
       }
     })
     const {files, next_page_token} = res.data
@@ -876,7 +875,7 @@ import axios from 'axios';
     window.localStorage.setItem('pikpakUserMenu', JSON.stringify(userMenu.value))
   }
   const getFileActions = (row:any) => {
-    const options:DropdownMixedOption[] = [
+    const options: DropdownProps['options'] = [
       {
         label: '重命名',
         key: 'name',

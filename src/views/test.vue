@@ -17,23 +17,24 @@
 
 <script lang="ts" setup>
   import Gcid from '../utils/gcid.worker?worker'
+  import type { calculateGcid } from '../utils/gcid.worker'
+  import type OSSClient from 'ali-oss'
   import * as Comlink from 'comlink'
-  import {  NUpload, UploadFileInfo, NUploadDragger, NUploadFileList, NIcon } from 'naive-ui'
-  import { ref } from '@vue/reactivity'
+  import { NUpload, UploadFileInfo, NUploadDragger, NUploadFileList, NIcon } from 'naive-ui'
+  import { ref } from 'vue'
   import http from '../utils/axios'
-  import OSS from 'ali-oss'
   import { useRoute } from 'vue-router'
-import { CloudUpload } from '@vicons/tabler'
+  import { CloudUpload } from '@vicons/tabler'
 
   const uploadRef = ref()
   const route = useRoute()
   const fileListRef = ref<UploadFileInfo[]>()
   const max = ref(5)
+  const maxRetries = 3
   const uploadig = ref(0)
   const fileUpload = ref<{
     [key:string]: {
-      oss?: any,
-      gcid?: number,
+      oss?: Pick<OSSClient, 'cancel'>,
       hash?: string,
       retry?: number
     }
@@ -60,51 +61,50 @@ import { CloudUpload } from '@vicons/tabler'
     }
     if(!fileInfo) {
       max.value = 1
-      console.log(max.value, uploadig.value)
       if(uploadig.value >= max.value) {
         return false
       }
       if(fileListRef.value) {
         for(let i in fileListRef.value) {
-          if(fileListRef.value[i].status === 'error' && (fileUpload.value[fileListRef.value[i].id].retry || 0) < 3) {
+          if(fileListRef.value[i].status === 'error' && (fileUpload.value[fileListRef.value[i].id].retry || 0) < maxRetries) {
             fileUpload.value[fileListRef.value[i].id].retry  = (fileUpload.value[fileListRef.value[i].id].retry || 0) + 1
-            console.log(fileUpload.value[fileListRef.value[i].id])
             fileInfo = fileListRef.value[i]
-            console.log(fileInfo.status)
             break
           }
         }
       }
     }
     
-    if(!fileInfo) {
+    if(!fileInfo?.file) {
       return false
     }
     fileInfo.status = 'uploading'
     uploadig.value++
-    if(!fileUpload.value[fileInfo.id]) {
-      fileUpload.value[fileInfo.id] = {
-        gcid: 0
+    const state = fileUpload.value[fileInfo.id] ??= {}
+    if (!state.hash) {
+      const worker = new Gcid()
+      const gcid = Comlink.wrap<typeof calculateGcid>(worker)
+      const name = fileInfo.name
+      fileInfo.name = name + '-正在校验文件'
+      try {
+        state.hash = await gcid(fileInfo.file, Comlink.proxy((ratio: number) => {
+          if (fileInfo) fileInfo.percentage = ratio * 100
+        }))
+      } catch {
+        uploadig.value--
+        state.retry = maxRetries
+        fileInfo.status = 'error'
+        window.$message.error('无法校验文件 ' + name)
+        postFile()
+        return
+      } finally {
+        worker.terminate()
+        fileInfo.name = name
       }
     }
-    let gcidItem = fileUpload.value[fileInfo.id].hash
-    if(!gcidItem) {
-      const gcid:any = Comlink.wrap(new Gcid())
-      gcidItem = await gcid(fileInfo.file, Comlink.proxy({
-        progress: (p:number) => {
-          if(fileInfo) {
-            if(fileInfo.name.indexOf('-正在效验文件') === -1) {
-              fileInfo.name = fileInfo.name + '-正在效验文件'
-            }
-            fileInfo.percentage = p * 100
-          }
-        }
-      }))
-    }
-    fileInfo.name = fileInfo.name.replace('-正在效验文件', '').replace('-正在上传文件', '')
-    fileUpload.value[fileInfo.id].gcid = 100
-    console.log(fileInfo)
+    const gcidItem = state.hash
     if(fileInfo.status !== 'uploading') {
+      uploadig.value--
       postFile()
       return false
     }
@@ -131,6 +131,12 @@ import { CloudUpload } from '@vicons/tabler'
       }
       const {upload_type, resumable} = uplodaInfo.data
       if(upload_type === 'UPLOAD_TYPE_RESUMABLE') {
+        const { default: OSS } = await import('ali-oss')
+        if (fileInfo.status !== 'uploading') {
+          uploadig.value--
+          postFile()
+          return
+        }
         const oss = new OSS({
             accessKeyId: resumable.params.access_key_id,
             accessKeySecret: resumable.params.access_key_secret,
@@ -140,62 +146,63 @@ import { CloudUpload } from '@vicons/tabler'
             cname: true,
             secure: true
           })
-          fileUpload.value[fileInfo.id].oss = oss
+          state.oss = oss
           try {
-            const ossPrarams:any = {
+            const ossParams: OSSClient.MultipartUploadOptions = {
               partSize: 1024000,
               parallel: 3,
               timeout:  60000,
               progress: (p:number, checkpoint:object) => {
                 if(fileInfo) {
                   if(fileInfo.name.indexOf('-正在上传文件') === -1) {
-                     fileInfo.name = fileInfo.name.replace('-正在效验文件', '') + '-正在上传文件'
+                     fileInfo.name += '-正在上传文件'
                   }
                   fileInfo.status = 'uploading'
                   fileInfo.percentage = p * 100
                 }
                 if(checkpoint) {
                   uplodaInfo.data.checkpoint = checkpoint
-                  window.localStorage.setItem(localStorageKey, JSON.stringify(uplodaInfo))
+                  window.localStorage.setItem(localStorageKey, JSON.stringify({ data: uplodaInfo.data }))
                 }
               }
             }
             if(uplodaInfo.data.checkpoint) {
-              ossPrarams['checkpoint'] = uplodaInfo.data.checkpoint
+              ossParams.checkpoint = uplodaInfo.data.checkpoint
             }
-            const result = await oss.multipartUpload(resumable.params.key, fileInfo.file, ossPrarams)
+            await oss.multipartUpload(resumable.params.key, fileInfo.file, ossParams)
             fileInfo.status = 'finished'
             fileInfo.percentage = 100
             uploadig.value--
-            fileInfo.name = fileInfo.name.replace('-正在效验文件', '').replace('-正在上传文件', '')
+            fileInfo.name = fileInfo.name.replace('-正在上传文件', '')
             window.localStorage.removeItem(localStorageKey)
             postFile()
-            console.log(result)
-          } catch (error) {
-            console.log(error)
+          } catch {
             uploadig.value--
-            fileInfo.name = fileInfo.name.replace('-正在效验文件', '').replace('-正在上传文件', '')
-            fileInfo.status = 'error'
-            if((fileUpload.value[fileInfo.id].retry || 0) < 3) {
-              window.$message.error('稍后会重试' + fileInfo.name)
+            fileInfo.name = fileInfo.name.replace('-正在上传文件', '')
+            if (fileInfo.status === 'uploading') {
+              fileInfo.status = 'error'
+              if ((state.retry || 0) < maxRetries) window.$message.error('稍后会重试' + fileInfo.name)
             }
             postFile()
           }
       } else {
-        fileInfo.name = fileInfo.name.replace('-正在效验文件', '').replace('-正在上传文件', '')
         fileInfo.status = 'finished'
         fileInfo.percentage = 100
         uploadig.value--
         window.localStorage.removeItem(localStorageKey)
         postFile()
       }
-    } catch (error) {
-      
+    } catch {
+      uploadig.value--
+      state.retry = maxRetries
+      fileInfo.status = 'error'
+      window.$message.error('无法初始化上传 ' + fileInfo.name)
+      postFile()
     }
   }
   const moveFile = ({file}:{file:UploadFileInfo}) => {
     if(file.status === 'uploading' && file.id && uploadig.value && fileUpload.value[file.id]) {
-      fileUpload.value[file.id].oss.cancel()
+      fileUpload.value[file.id].oss?.cancel()
     }
     if(fileListRef.value) {
       for(let i in fileListRef.value) {

@@ -1,4 +1,4 @@
-import axios, { AxiosRequestConfig } from 'axios'
+import axios, { type InternalAxiosRequestConfig } from 'axios'
 import router from '../router/index'
 import { clientId, proxyUrl, userApi } from '../config'
 import { clearSession, deviceId, getSession, isRemembered, saveSession, Session } from './session'
@@ -33,17 +33,17 @@ export async function authPost<T = Session>(path: string, params: Record<string,
   return data
 }
 
-interface ApiRequest extends AxiosRequestConfig {
+interface ApiRequest extends InternalAxiosRequestConfig {
   retried?: boolean
   account?: string
 }
 
 instance.interceptors.request.use((request: ApiRequest) => {
   const session = getSession()
-  request.headers = { ...request.headers, ...clientHeaders() }
+  request.headers.set(clientHeaders())
   if (session) {
     request.account = session.sub
-    request.headers.Authorization = (session.token_type || 'Bearer') + ' ' + session.access_token
+    request.headers.setAuthorization((session.token_type || 'Bearer') + ' ' + session.access_token)
   }
   if (request.url && !request.retried) request.url = proxyUrl(request.url)
   return request
@@ -76,13 +76,14 @@ function expireSession() {
 instance.interceptors.response.use(response => response, async error => {
   const config: ApiRequest = error.config
   const session = getSession()
-  if (error.response?.status !== 401 || !session || !config?.headers?.Authorization) {
+  const authorization = config?.headers?.get('Authorization')
+  if (error.response?.status !== 401 || !session || !authorization) {
     if (error.response?.status !== 401) window.$message?.error(errorMessage(error))
     throw error
   }
 
   if (session.sub !== config.account) throw error
-  const current = config.headers.Authorization === (session.token_type || 'Bearer') + ' ' + session.access_token
+  const current = authorization === (session.token_type || 'Bearer') + ' ' + session.access_token
   if (config.retried || !session.refresh_token) {
     if (current) expireSession()
     throw error

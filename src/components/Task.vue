@@ -28,13 +28,20 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from '@vue/reactivity';
-import { onMounted, onUnmounted, watch } from '@vue/runtime-core'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import http, { handleApiFailure } from '../utils/axios'
 import { NProgress, NIcon, NPopconfirm, NSpin } from 'naive-ui'
 import { byteConvert } from '../utils'
 import { X, CloudDownload, ChevronUp, File } from '@vicons/tabler'
-  const filesList = ref()
+  interface Task {
+    id: string
+    file_name: string
+    file_size: number
+    icon_link?: string
+    message: string
+    progress: number
+  }
+  const filesList = ref<Task[]>([])
   const loading = ref(false)
   const hasTask = ref(0)
   const timeOut = ref()
@@ -45,9 +52,7 @@ import { X, CloudDownload, ChevronUp, File } from '@vicons/tabler'
     http.get('https://api-drive.mypikpak.com/drive/v1/tasks', {
       params: {
         type: 'offline',
-        filters: {
-          "phase": {"eq": "PHASE_TYPE_RUNNING"}
-        },
+        filters: JSON.stringify({ phase: { eq: 'PHASE_TYPE_RUNNING' } }),
         page_token: pageToken.value || undefined,
         thumbnail_size: 'SIZE_LARGE',
         with: 'reference_resource'

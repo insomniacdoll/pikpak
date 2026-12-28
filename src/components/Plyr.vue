@@ -9,10 +9,10 @@
   </audio>
 </template>
 <script setup lang="ts">
-import { computed, ref } from '@vue/reactivity';
-import { onMounted } from '@vue/runtime-core';
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import Plyr from 'plyr'
-import 'plyr/dist/plyr.css'
+import 'plyr/css'
+import iconUrl from 'plyr-icons.svg'
   const props = defineProps<{
     video: {
       [key:string]:any
@@ -29,14 +29,12 @@ import 'plyr/dist/plyr.css'
     '720P': 720,
     '480P': 480
   }
-  const playerRef = ref()
-  const player = ref()
-  const initPlayer = () => {
-    player.value = new Plyr(playerRef.value, {
-      debug: true
-    })
-  }
-  onMounted(initPlayer)
+  const playerRef = ref<HTMLMediaElement>()
+  let player: Plyr | undefined
+  onMounted(() => {
+    if (playerRef.value) player = new Plyr(playerRef.value, { iconUrl })
+  })
+  onUnmounted(() => player?.destroy())
 </script>
 
 <style>

@@ -59,7 +59,7 @@ curl -i -X OPTIONS 'https://pikpak.example.workers.dev/https://user.mypikpak.com
 
 ## 本地开发
 
-建议使用 Node.js 24。默认使用 Vite 代理，也可在 `.env.local` 设置 `CF_DOMAIN`。需要验证时，点击「在新窗口验证」。
+建议使用 Node.js 24.11 或更高的 24.x 版本，与 CI 保持一致。默认使用 Vite 代理，也可在 `.env.local` 设置 `CF_DOMAIN`。需要验证时，点击「在新窗口验证」。
 
 ```sh
 npm ci

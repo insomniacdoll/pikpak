@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
@@ -27,6 +28,14 @@ export default defineConfig(({ mode }) => {
   return {
     base: mode === 'development' || !path ? '/' : '/' + path + '/',
     plugins: [vue()],
+    resolve: {
+      // Plyr ships its sprite next to its entry point without a package export.
+      alias: { 'plyr-icons.svg': fileURLToPath(new URL('plyr.svg', import.meta.resolve('plyr'))) }
+    },
+    optimizeDeps: {
+      // Vite's initial scan misses the lazy OSS client and the upload worker.
+      include: ['ali-oss', '@noble/hashes/legacy.js', '@noble/hashes/utils.js']
+    },
     define: {
       __CF_DOMAIN__: JSON.stringify(workerOrigin(env.CF_DOMAIN)),
       __INVITE_CODE__: JSON.stringify(env.INVITE_CODE || '225815'),

@@ -75,10 +75,10 @@ import { useMediaQuery } from '../utils/useMediaQuery'
         thumbnail_size: 'SIZE_LARGE',
         with_audit: true,
         page_token: pageToken.value || undefined,
-        filters: {
-          "phase": {"eq": "PHASE_TYPE_COMPLETE"},
-          "trashed":{"eq":true}
-        }
+        filters: JSON.stringify({
+          phase: { eq: 'PHASE_TYPE_COMPLETE' },
+          trashed: { eq: true }
+        })
       }
     })
       .then((res:any) => {

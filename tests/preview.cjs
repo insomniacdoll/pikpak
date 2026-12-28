@@ -1,10 +1,8 @@
-const vite = require('vite')
-
 async function preview() {
+  const vite = await import('vite')
   const config = { build: { outDir: 'node_modules/.test-dist' }, logLevel: 'error' }
   await vite.build(config)
-  const resolved = await vite.resolveConfig(config, 'serve', 'production')
-  await vite.preview(resolved, { host: '127.0.0.1', port: 4173 })
+  await vite.preview({ ...config, preview: { host: '127.0.0.1', port: 4173, strictPort: true } })
 }
 
 preview()
